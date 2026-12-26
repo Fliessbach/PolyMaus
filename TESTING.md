@@ -36,5 +36,6 @@ The runner invokes Praat 7 with `--FULL-TRUST` so it can write synthetic files i
 - [x] Compare the 38 measurement columns with the local 1.1 extraction on the same synthetic input. The automatic TSV matched byte for byte.
 - [ ] Complete the live test above on the intended annotator machines. Check display scaling, playback, keyboard focus and the ten-field layout.
 - [x] Compare automatic grapheme extraction on one authorised interview with local 1.1. The TSV matched byte for byte. A separate export with scripted annotation values passed the downstream importer. All target keys and speaker labels matched the historical annotation table.
-- [ ] Check the phoneme search on a real recording with IPA and inspect word-edge and Polytonia labels against the editor. Numerical agreement with older code cannot validate the source annotations.
+- [x] Compare phoneme search on the same interview against local 1.1. The automatic export matched byte for byte.
+- [ ] Inspect word-edge and Polytonia labels against the editor. Numerical agreement with older code cannot validate the source annotations.
 - [ ] Establish the minimum supported Praat version and test each platform you intend to claim. Review the release diff, licence and citation metadata. Archive only the reviewed code, documentation and synthetic tests.

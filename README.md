@@ -54,6 +54,10 @@ For a filtered, manually annotated search for `d`, use `sample_d_ctx_anno.tsv`. 
 
 `matchIndex` counts accepted matches within the recording. `targetIndexInWord` counts all occurrences in that word before filtering. `positionInWord` counts characters, starting at one. Begin, end and F0 extremum times use seconds. Word duration uses milliseconds and pitch uses Hz. The pitch calculation retains the original Hann stop band from 900 to 20,000 Hz and raw autocorrelation settings. Missing edge windows produce −1.000 and undefined pitch produces NA. The legacy Polytonia span uses Praat's interval lookup at both word endpoints.
 
+## Citation
+
+The [original PolyMaus v1 archive](https://doi.org/10.5281/zenodo.17776638) is by Jan Fliessbach (2025). For work using this development branch, record the Git commit and Praat version alongside the original citation. The DOI identifies the earlier release.
+
 ## Licence
 
 Mozilla Public License 2.0. See [LICENSE](LICENSE).
