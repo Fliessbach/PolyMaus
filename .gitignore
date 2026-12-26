@@ -1,0 +1,11 @@
+# The code repository is not a storage location for recordings or annotations.
+*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/TESTING.md
+!/PolyMaus.praat
+!/tests/
+!/tests/fixture.praat
+!/tests/test_workflow.py
+/private/

@@ -1,679 +1,570 @@
-# polymaus.praat
-# Version 1.0
-# Author: Jan Fliessbach
-# Date: 01/12/2025
-# A script for manual annotation or automatic data extraction from MAUS and polytonia output to csv/txt.
-# INSTRUCTIONS
-#	The script expects 
-#		a)	.wav files
-#		b)	.textgrid files with the same names as the wav files, from the MAUS Pipeline 'ASR > G2P > CHUNKER > MAUS > PRO2SYL > SD'
-#		c)	A pipeline output where phonological word tier (KAN-MAU) and orthographic word tier (ORT-MAU) are completely aligned (standard MAUS output, no manual changes to intervals)
-#		d)	Installed phoetic fonts : https://praat-users.yahoogroups.co.narkive.com/0SrQ2as0/phonetic-font-not-available-shut-down, https://praat.org/download_win.html
-#		e)	Facultative : a polytonia file
-# Written in Praat 6.4.33
-###############FORM########################
-
-
-# Select base folders and relevant tier indices
-form Select directories (with slash at the end, Windows: backslash, OSX: forward slash)
-	comment Where are the WAV files kept?
-	sentence wav_dir C:\Users\janfl\Desktop\Interviews\polytonia_test4\
-	comment Where are the TextGrid files kept?
-	sentence txt_dir C:\Users\janfl\Desktop\Interviews\polytonia_test4\
-	comment Where should the results file be kept?
-	sentence directory C:\Users\janfl\Desktop\Interviews\polytonia_test4\
-	comment Which is the tier with the orthographic words (ORT-MAU)?
-	integer wordtier 1
-	comment Which is the tier with phonological words (KAN-MAU)?
-	integer phontier 2
-	comment Which is the tier with syllables (MAS)?
-	integer syltier 14
-	comment Which is the tier with the speaker labels (SPK-MAU)?
-	integer speakertier 13
-	comment Which is the tier with the chunks/turns (TRN)?
-	integer chunktier 15
+# PolyMaus 1.2-dev | Jan Fliessbach | MPL-2.0
+# Open this script in Praat, then choose Run. See README.md for examples.
+# Enter existing folders. Both slash styles work on Windows.
+form PolyMaus
+    sentence Wav_folder .
+    sentence Grid_folder .
+    sentence Results_folder .
+    natural ORT_tier 1
+    natural KAN_tier 2
+    natural Speaker_tier 13
+    natural Chunk_tier 15
+    choice Search 2
+        button Phonemes
+        button Graphemes
+    word Target d
+    boolean Filter_context 1
+    sentence Before aeiou
+    sentence After haeiou
+    boolean Merge_polytonia 1
+    choice Mode 1
+        button Manual
+        button Automatic
+    sentence Fields var, notes
+    natural First_file 1
+    integer Last_file_(0_for_all) 0
+    integer Start_match_(0_to_resume) 0
 endform
 
-#  phoneme vs grapheme search 
-
-beginPause: "Search Tier"
-	comment: "Select the tier to search for the target:"
-	optionMenu: "searchTier", 2
-	option: "Phoneme tier"
-	option: "Grapheme tier (Orthographic)"
-clicked = endPause ("Continue", 1)
-
-
-#  target and filter toggle 
-beginPause: "Target Input"
-	if searchTier = 1
-		comment: "Specify the target phoneme."
-	else
-		comment: "Specify the target grapheme (character)."
-	endif
-	sentence ("target", "d")
-
-	comment: "Do you want to restrict matches based on the surrounding context?"
-	optionMenu: "filterContext", 1
-	option: "Yes"
-	option: "No"
-clicked = endPause ("Continue", 1)
-
-#  only shown if context filtering is active 
-if filterContext = 1
-	beginPause: "Context Filter Settings"
-		comment: "Which characters or phonemes may occur before the target?"
-		sentence  ("precedingTargetSet", "aeiou")
-		comment: "Which characters or phonemes may occur after the target?"
-		sentence  ("followingTargetSet", "haeiou")
-	clicked = endPause ("Continue", 1)
+# Retain the original extraction conventions and the original column order.
+wordtier = oRT_tier
+phontier = kAN_tier
+speakertier = speaker_tier
+chunktier = chunk_tier
+searchTier = search
+filterContext = filter_context
+precedingTargetSet$ = before$
+followingTargetSet$ = after$
+polytoniaBool = merge_polytonia
+if length(target$) <> 1 or index("/\:*?""<>|", target$) or index_regex(target$, "\s")
+    exitScript: "Choose one character suitable for use in a filename."
+endif
+if filterContext and (before$ = "" or after$ = "")
+    exitScript: "Specify both context sets or turn off context filtering."
+endif
+if not folderExists(wav_folder$) or not folderExists(grid_folder$) or not folderExists(results_folder$)
+    exitScript: "Check the WAV, grid and results folders. All three must exist."
+endif
+if start_match < 0
+    exitScript: "Start match must be zero or a positive index."
+endif
+wavList$# = fileNames$# (wav_folder$ + "/*.wav")
+if size(wavList$#) = 0
+    exitScript: "No .wav files found in ", wav_folder$
+endif
+if last_file = 0
+    last_file = size(wavList$#)
+endif
+if first_file > last_file or last_file > size(wavList$#)
+    exitScript: "Select a file range within 1 to ", size(wavList$#), "."
 endif
 
-#  polytonia merge? 
-beginPause: "Polytonia merge"
-	comment: "Do you want to merge a polytonia file (with suffix _polytonia.textgrid) with your textgrid during the analysis?"
-	optionMenu: "polytoniaBool", 1
-	option: "Yes, merge."
-	option: "No."
-clicked = endPause ("Continue", 1)
-
-#  manual annotations? 
-beginPause: "Annotations"
-	comment: "Do you want to stop at each match to add manual annotations, or continue automatically?"
-	optionMenu: "annotationBool", 1
-	option: "Annotate manually at each match."
-	option: "Run automatically without annotations."
-	comment ("Note: If a word contains the target multiple times, the same word will be repeated for each match.")
-clicked = endPause ("Continue", 1)
-
-if annotationBool = 0
-	startAtMatchIndex = 1
+header$ = "matchIndex" + tab$ + "target" + tab$ + "fileName" + tab$ + "word_label" + tab$ + "phon_label"
+header$ = header$ + tab$ + "begin_wordphon" + tab$ + "end_wordphon" + tab$ + "duration_wordphon" + tab$ + "interval_wordphon" + tab$ + "speakerOfWord"
+header$ = header$ + tab$ + "chunkAroundWord" + tab$ + "previousWordOrtho" + tab$ + "previousWordphon" + tab$ + "labelToSearch" + tab$ + "subsequentWordOrtho"
+header$ = header$ + tab$ + "subsequentWordphon" + tab$ + "labelLength" + tab$ + "targetIndexInWord" + tab$ + "positionInWord" + tab$ + "precedingTarget"
+header$ = header$ + tab$ + "followingTarget" + tab$ + "matchAcrossWordBoundary" + tab$ + "f0Min_prev" + tab$ + "f0TimeMin_prev" + tab$ + "f0Max_prev"
+header$ = header$ + tab$ + "f0TimeMax_prev" + tab$ + "f0Mean_prev" + tab$ + "f0Min_current" + tab$ + "f0TimeMin_current" + tab$ + "f0Max_current"
+header$ = header$ + tab$ + "f0TimeMax_current" + tab$ + "f0Mean_current" + tab$ + "f0Min_next" + tab$ + "f0TimeMin_next" + tab$ + "f0Max_next"
+header$ = header$ + tab$ + "f0TimeMax_next" + tab$ + "f0Mean_next" + tab$ + "polytoniaLabel"
+nFields = 0
+if mode = 1 and fields$ <> ""
+    labels$# = splitBy$# (fields$, ",")
+    nFields = size(labels$#)
+    if nFields > 10 or nFields <> 1 + length(fields$) - length(replace$(fields$, ",", "", 0))
+        exitScript: "Enter up to 10 comma-separated field names."
+    endif
+    for field to nFields
+        name$ = replace_regex$(labels$#[field], "^ +| +$", "", 0)
+        if name$ = "" or index(name$, tab$) or index(name$, newline$)
+            exitScript: "Invalid annotation field ", field, "."
+        endif
+        if index(tab$ + lowerCase$(header$) + tab$, tab$ + lowerCase$(name$) + tab$)
+            exitScript: "Duplicate or reserved field name: ", name$
+        endif
+        labels$#[field] = name$
+        header$ = header$ + tab$ + name$
+    endfor
 endif
 
-if annotationBool = 1
-	beginPause: "Custom Annotation Fields"
-		comment ("How many custom annotation fields do you want to define (max. 10)?")
-		comment ("You will enter a name and value for each of them.")
-		integer ("nAnnotations", 2)
-		comment ("Resume from a specific match (index)? (CAUTION: Will apply to all files!)")
-		integer ("startAtMatchIndex", 1)
-	clicked = endPause ("Continue", 1)
-endif
-
-if annotationBool = 1
-	# Initialize a list of annotation variable names and default values
-	for iAnn from 1 to nAnnotations
-		formName$ = "Annotation " + string$(iAnn)
-		beginPause: "Define annotation field " + string$(iAnn)
-			comment: "Enter a name for annotation field " + string$(iAnn) + ":"
-			sentence ("annotationName" + string$(iAnn), "annotation" + string$(iAnn))
-		clicked = endPause ("Continue", 1)
-	endfor
-	# Store original annotation field labels to be reused for pauses
-	if nAnnotations > 0
-		annotationFieldLabel1$ = annotationName1$
-	endif
-	if nAnnotations > 1
-		annotationFieldLabel2$ = annotationName2$
-	endif
-	if nAnnotations > 2
-		annotationFieldLabel3$ = annotationName3$
-	endif
-	if nAnnotations > 3
-		annotationFieldLabel4$ = annotationName4$
-	endif
-	if nAnnotations > 4
-		annotationFieldLabel5$ = annotationName5$
-	endif
-	if nAnnotations > 5
-		annotationFieldLabel6$ = annotationName6$
-	endif
-	if nAnnotations > 6
-		annotationFieldLabel7$ = annotationName7$
-	endif
-	if nAnnotations > 7
-		annotationFieldLabel8$ = annotationName8$
-	endif
-	if nAnnotations > 8
-		annotationFieldLabel9$ = annotationName9$
-	endif
-	if nAnnotations > 9
-		annotationFieldLabel10$ = annotationName10$
-	endif
-endif
-
-
-############FILES, TABLE AND STRING LISTS###################
-
-# Check for and then delete any pre-existing version of the results file
-Create Strings as file list... listTxt 'directory$'*.txt
-numberOfResultsFilesTxt = Get number of strings
-Create Strings as file list... listCsv 'directory$'*.csv
-numberOfResultsFilesCsv = Get number of strings
-numberOfResultsFiles = numberOfResultsFilesTxt + numberOfResultsFilesCsv
-if 'numberOfResultsFiles' > 0
-	pauseScript: "Warning: There are already .txt or .csv files in the results folder. Please move or rename them before proceeding to avoid overwriting."
-endif
-
-
-# List all WAV files (they determine the number of loops)
-Create Strings as file list... listWav 'wav_dir$'*.wav
-numberOfWavFiles = Get number of strings
-
-
-# Allow for user-defined range of files to analyze
-beginPause ("Select file range to analyze")
-	comment ("Review the current WAV file list in the Objects window.")
-	comment ("Enter the first and last file indices to process:")
-	integer ("nfilefirst", 1)
-	comment ("Last file index:")
-	integer ("numberOfWavFiles", 'numberOfWavFiles')
-	comment ("Note: Restarting from the middle of a previously processed file is not supported.")
-endPause ("OK", 1)
-
-
-
-############FILE LOOP###################
-#
-# Loop through each WAV file (as selected in subset)
-#
-
-for iFile from nfilefirst to numberOfWavFiles
-	select Strings listWav
-	fileName$ = Get string... 'iFile'
-	baseName$ = fileName$ - ".wav"
-			
-	# Read in the Sound files with that base name
-	mywav = Read from file... 'wav_dir$''baseName$'.wav
-	mygrid = Read from file... 'txt_dir$''baseName$'.TextGrid
-	gridName$ = selected$ ("TextGrid")
-	
-	# Select the Sound and compute pitch
-	select Sound 'baseName$'
-	# Filter out high frequencies above 900 Hz to reduce fricative interference
-	Filter (stop Hann band): 900, 20000, 100
-
-	# Create the pitch object using autocorrelation with a voicing threshold of 0.6
-	select Sound 'baseName$'_band
-	To Pitch (raw autocorrelation): 0, 50, 800, 15, "yes", 0.03, 0.6, 0.01, 0.35, 0.14
-	select Pitch 'baseName$'_band
-	Rename: baseName$
-
-	if polytoniaBool = 1
-		mygrid_poly = Read from file... 'txt_dir$''baseName$'_polytonia.TextGrid
-		select TextGrid 'gridName$'
-		plus TextGrid 'gridName$'_polytonia
-		Merge
-		select TextGrid 'gridName$'
-		Rename... 'gridName$'_old
-		select TextGrid merged
-		Rename... 'gridName$'
-		numberOfTiersMerged = Get number of tiers
-		Save as text file... 'txt_dir$''baseName$'_merged.TextGrid
-	endif
-
-#
-#
-#################WORD LOOP###################
-	
-	# Load corresponding TextGrid and count intervals in phon tier
-	# Select the TextGrid corresponding to our current wav
-	select TextGrid 'gridName$'
-	
-	# Determine the number of intervals in the phon (KAN-MAUS) tier.
-	number_of_wordsphon = Get number of intervals... 'phontier'
-
-	# Index initialized
-	matchIndex = 0
-
-	# Iterate over intervals (i.e. words) in the phon tier
-	for iWord from 1 to number_of_wordsphon
-		# Write header and initialize result file on first word only
-		# Filename depends on filtering and annotation settings
-		if iWord = 1
-			name$ = selected$ ("TextGrid")
-			file$ = name$ + "_" + target$
-			if filterContext = 1
-				file$ = file$ + "_ctx"
-			endif
-			header$ = "matchIndex" + tab$ + "target" + tab$ + "fileName" + tab$ + "word_label" + tab$ + "phon_label" + tab$ + "begin_wordphon" + tab$ + "end_wordphon" + tab$ + "duration_wordphon" + tab$ + "interval_wordphon" + tab$ + "speakerOfWord" + tab$ + "chunkAroundWord" + tab$ + "previousWordOrtho" + tab$ + "previousWordphon" + tab$ + "labelToSearch" + tab$ + "subsequentWordOrtho" + tab$ + "subsequentWordphon" + tab$ + "labelLength" + tab$ + "targetIndexInWord" + tab$ + "positionInWord" + tab$ + "precedingTarget" + tab$ + "followingTarget" + tab$ + "matchAcrossWordBoundary" + tab$ + "f0Min_prev" + tab$ + "f0TimeMin_prev" + tab$ + "f0Max_prev" + tab$ + "f0TimeMax_prev" + tab$ + "f0Mean_prev" + tab$ + "f0Min_current" + tab$ + "f0TimeMin_current" + tab$ + "f0Max_current" + tab$ + "f0TimeMax_current" + tab$ + "f0Mean_current" + tab$ + "f0Min_next" + tab$ + "f0TimeMin_next" + tab$ + "f0Max_next" + tab$ + "f0TimeMax_next" + tab$ + "f0Mean_next" + tab$ + "polytoniaLabel"
-			if annotationBool = 1
-				fileCSV$ = file$ + "_anno.csv"
-				fileTXT$ = file$ + "_anno.txt"
-				if nAnnotations > 0
-					
-					header$ = header$ + tab$ + annotationName1$
-					
-					if nAnnotations > 1
-						header$ = header$ + tab$ + annotationName2$
-					endif
-					if nAnnotations > 2
-						header$ = header$ + tab$ + annotationName3$
-					endif
-					if nAnnotations > 3
-						header$ = header$ + tab$ + annotationName4$
-					endif
-					if nAnnotations > 4
-						header$ = header$ + tab$ + annotationName5$
-					endif
-					if nAnnotations > 5
-						header$ = header$ + tab$ + annotationName6$
-					endif
-					if nAnnotations > 6
-						header$ = header$ + tab$ + annotationName7$
-					endif
-					if nAnnotations > 7
-						header$ = header$ + tab$ + annotationName8$
-					endif
-					if nAnnotations > 8
-						header$ = header$ + tab$ + annotationName9$
-					endif
-					if nAnnotations > 9
-						header$ = header$ + tab$ + annotationName10$
-					endif
-				endif
-			else
-				fileCSV$ = file$ + "_noAnno.csv"
-				fileTXT$ = file$ + "_noAnno.txt"
-			endif
-			writeFileLine: fileCSV$, header$
-			writeFileLine: fileTXT$, header$
-		endif
-		#CSV file initialized
-		#Now get info
-		select TextGrid 'gridName$'
-		word_label$ = Get label of interval... 'wordtier' 'iWord'
-		phon_label$ = Get label of interval... 'phontier' 'iWord'
-		
-		if searchTier = 1
-			search_label$ = phon_label$
-			search_label_nospaces$ = replace$(search_label$, " ", "", 0)
-			labelToSearch$ = search_label_nospaces$
-		else
-			search_label$ = word_label$
-			labelToSearch$ = search_label$
-		endif
-		labelLength = length(labelToSearch$)
-		#Check for target
-		# If the current word contains the target character, proceed
-		if index(labelToSearch$, target$) <> 0
-			# Get timing, speaker, context, and chunk information for the interval
-			begin_wordphon = Get starting point... 'phontier' 'iWord'
-			end_wordphon = Get end point... 'phontier' 'iWord'
-			duration_wordphon = (end_wordphon - begin_wordphon) * 1000
-			midpoint_wordphon = begin_wordphon + (end_wordphon - begin_wordphon) / 2
-			interval_wordphon = Get interval at time... 'phontier' 'midpoint_wordphon'
-			speakerAroundWordInterval = Get interval at time... 'speakertier' 'midpoint_wordphon'
-			speaker_label$ = Get label of interval... 'speakertier' 'speakerAroundWordInterval'
-			chunkAroundWordInterval = Get interval at time... 'chunktier' 'midpoint_wordphon'
-			chunkAroundWord$ = Get label of interval... 'chunktier' 'chunkAroundWordInterval'
-			if 'iWord'>1
-				previousWordOrtho$ = Get label of interval... 'wordtier' 'iWord'-1
-				previousWordphon$ = Get label of interval... 'phontier' 'iWord'-1
-				previousWordphonNospaces$ = replace$(previousWordphon$, " ", "", 0)
-			else
-				previousWordOrtho$ = "NA"
-				previousWordphon$ = "NA"
-				previousWordphonNospaces$ = "NA"
-			endif
-			
-			if 'iWord'< number_of_wordsphon
-				subsequentWordOrtho$ = Get label of interval... 'wordtier' 'iWord'+1
-				subsequentWordphon$ = Get label of interval... 'phontier' 'iWord'+1
-				subsequentWordphonNospaces$ = replace$(subsequentWordphon$, " ", "", 0)
-			else
-				subsequentWordOrtho$ = "NA"
-				subsequentWordphon$ = "NA"
-				subsequentWordphonNospaces$ = "NA"
-			endif
-			
-			#  Polytonia extraction 
-			
-			#  Polytonia label extraction over word span 
-			if polytoniaBool = 1
-				polytoniaIndexBegin = Get interval at time... 'numberOfTiersMerged' begin_wordphon
-				polytoniaIndexEnd = Get interval at time... 'numberOfTiersMerged' end_wordphon
-				polytoniaLabel$ = ""
-				for i from polytoniaIndexBegin to polytoniaIndexEnd
-					thisLabel$ = Get label of interval... 'numberOfTiersMerged' i
-					if length(thisLabel$) > 0
-						if length(polytoniaLabel$) = 0
-							polytoniaLabel$ = thisLabel$
-						else
-							polytoniaLabel$ = polytoniaLabel$ + "/" + thisLabel$
-						endif
-					endif
-				endfor
-				if length(polytoniaLabel$) = 0
-					polytoniaLabel$ = "NA"
-				endif
-			else
-				polytoniaLabel$ = "NA"
-			endif
-			
-			#  F0 Extraction 
-			# Get time boundaries from the wordtier
-			if 'iWord' > 1
-				begin_prev = Get starting point... 'wordtier' 'iWord' - 1
-				end_prev = Get end point... 'wordtier' 'iWord' - 1
-			else
-				begin_prev = -1
-				end_prev = -1
-			endif
-			begin_current = begin_wordphon
-			end_current = end_wordphon
-			if 'iWord' < number_of_wordsphon
-				begin_next = Get starting point... 'wordtier' 'iWord' + 1
-				end_next = Get end point... 'wordtier' 'iWord' + 1
-			else
-				begin_next = -1
-				end_next = -1
-			endif
-
-			# Initialize default values
-			f0Min_prev = -1
-			f0TimeMin_prev = -1
-			f0Max_prev = -1
-			f0TimeMax_prev = -1
-			f0Mean_prev = -1
-
-			f0Min_current = -1
-			f0TimeMin_current = -1
-			f0Max_current = -1
-			f0TimeMax_current = -1
-			f0Mean_current = -1
-
-			f0Min_next = -1
-			f0TimeMin_next = -1
-			f0Max_next = -1
-			f0TimeMax_next = -1
-			f0Mean_next = -1
-
-
-			select Pitch 'baseName$'
-			# Extract for previous word
-			if begin_prev >= 0 and end_prev > begin_prev
-				f0Min_prev = Get minimum... begin_prev end_prev Hertz Parabolic
-				f0TimeMin_prev = Get time of minimum... begin_prev end_prev Hertz Parabolic
-				f0Max_prev = Get maximum... begin_prev end_prev Hertz Parabolic
-				f0TimeMax_prev = Get time of maximum... begin_prev end_prev Hertz Parabolic
-				f0Mean_prev = Get mean... begin_prev end_prev Hertz
-			endif
-
-			# Extract for current word
-			f0Min_current = Get minimum... begin_current end_current Hertz Parabolic
-			f0TimeMin_current = Get time of minimum... begin_current end_current Hertz Parabolic
-			f0Max_current = Get maximum... begin_current end_current Hertz Parabolic
-			f0TimeMax_current = Get time of maximum... begin_current end_current Hertz Parabolic
-			f0Mean_current = Get mean... begin_current end_current Hertz
-
-			# Extract for next word
-			if begin_next >= 0 and end_next > begin_next
-				f0Min_next = Get minimum... begin_next end_next Hertz Parabolic
-				f0TimeMin_next = Get time of minimum... begin_next end_next Hertz Parabolic
-				f0Max_next = Get maximum... begin_next end_next Hertz Parabolic
-				f0TimeMax_next = Get time of maximum... begin_next end_next Hertz Parabolic
-				f0Mean_next = Get mean... begin_next end_next Hertz
-			endif
-			
-			#  F0 values for previous word 
-			if string$(f0Min_prev) = "--undefined--"
-				f0Min_prev_string$ = "NA"
-			else
-				f0Min_prev_string$ = fixed$(f0Min_prev, 3)
-			endif
-
-			if string$(f0TimeMin_prev) = "--undefined--"
-				f0TimeMin_prev_string$ = "NA"
-			else
-				f0TimeMin_prev_string$ = fixed$(f0TimeMin_prev, 3)
-			endif
-
-			if string$(f0Max_prev) = "--undefined--"
-				f0Max_prev_string$ = "NA"
-			else
-				f0Max_prev_string$ = fixed$(f0Max_prev, 3)
-			endif
-
-			if string$(f0TimeMax_prev) = "--undefined--"
-				f0TimeMax_prev_string$ = "NA"
-			else
-				f0TimeMax_prev_string$ = fixed$(f0TimeMax_prev, 3)
-			endif
-
-			if string$(f0Mean_prev) = "--undefined--"
-				f0Mean_prev_string$ = "NA"
-			else
-				f0Mean_prev_string$ = fixed$(f0Mean_prev, 3)
-			endif
-
-			#  F0 values for current word 
-			if string$(f0Min_current) = "--undefined--"
-				f0Min_current_string$ = "NA"
-			else
-				f0Min_current_string$ = fixed$(f0Min_current, 3)
-			endif
-
-			if string$(f0TimeMin_current) = "--undefined--"
-				f0TimeMin_current_string$ = "NA"
-			else
-				f0TimeMin_current_string$ = fixed$(f0TimeMin_current, 3)
-			endif
-
-			if string$(f0Max_current) = "--undefined--"
-				f0Max_current_string$ = "NA"
-			else
-				f0Max_current_string$ = fixed$(f0Max_current, 3)
-			endif
-
-			if string$(f0TimeMax_current) = "--undefined--"
-				f0TimeMax_current_string$ = "NA"
-			else
-				f0TimeMax_current_string$ = fixed$(f0TimeMax_current, 3)
-			endif
-
-			if string$(f0Mean_current) = "--undefined--"
-				f0Mean_current_string$ = "NA"
-			else
-				f0Mean_current_string$ = fixed$(f0Mean_current, 3)
-			endif
-
-			#  F0 values for subsequent word 
-			if string$(f0Min_next) = "--undefined--"
-				f0Min_next_string$ = "NA"
-			else
-				f0Min_next_string$ = fixed$(f0Min_next, 3)
-			endif
-
-			if string$(f0TimeMin_next) = "--undefined--"
-				f0TimeMin_next_string$ = "NA"
-			else
-				f0TimeMin_next_string$ = fixed$(f0TimeMin_next, 3)
-			endif
-
-			if string$(f0Max_next) = "--undefined--"
-				f0Max_next_string$ = "NA"
-			else
-				f0Max_next_string$ = fixed$(f0Max_next, 3)
-			endif
-
-			if string$(f0TimeMax_next) = "--undefined--"
-				f0TimeMax_next_string$ = "NA"
-			else
-				f0TimeMax_next_string$ = fixed$(f0TimeMax_next, 3)
-			endif
-
-			if string$(f0Mean_next) = "--undefined--"
-				f0Mean_next_string$ = "NA"
-			else
-				f0Mean_next_string$ = fixed$(f0Mean_next, 3)
-			endif
-			
-			
-			
-			
-			#Check for >1 matches of target
-			# Count all occurrences of the target character in the label
-			# Iterate over each position/character in the word to detect matches and extract context
-			select TextGrid 'gridName$'
-			targetIndexInWord = 0
-			for iIndexTarget from 1 to labelLength
-				if mid$(labelToSearch$, iIndexTarget, 1) = target$
-					targetIndexInWord = targetIndexInWord + 1
-					# Default context values
-					precedingTarget$ = "NA"
-					followingTarget$ = "NA"
-					matchAcrossWordBoundary$ = "no"
-					if filterContext = 1
-						# Determine preceding target
-						if iIndexTarget > 1
-							precedingTarget$ = mid$(labelToSearch$, iIndexTarget - 1, 1)
-						else
-							if searchTier = 1
-								if previousWordphonNospaces$ <> "NA" and length(previousWordphonNospaces$) > 0
-									precedingTarget$ = right$(previousWordphonNospaces$, 1)
-									matchAcrossWordBoundary$ = "preceding"
-								endif
-							else
-								if previousWordOrtho$ <> "NA" and length(previousWordOrtho$) > 0
-									precedingTarget$ = right$(previousWordOrtho$, 1)
-									matchAcrossWordBoundary$ = "preceding"
-								endif
-							endif
-						endif
-						# Determine following target
-						if iIndexTarget < labelLength
-							followingTarget$ = mid$(labelToSearch$, iIndexTarget + 1, 1)
-						else
-							if searchTier = 1
-								if subsequentWordphonNospaces$ <> "NA" and length(subsequentWordphonNospaces$) > 0
-									followingTarget$ = left$(subsequentWordphonNospaces$, 1)
-									matchAcrossWordBoundary$ = "following"
-								endif
-							else
-								if subsequentWordOrtho$ <> "NA" and length(subsequentWordOrtho$) > 0
-									followingTarget$ = left$(subsequentWordOrtho$, 1)
-									matchAcrossWordBoundary$ = "following"
-								endif
-							endif
-						endif
-						# Filter: skip unless both context Targets match (break loop and go to ready)
-						if index(precedingTargetSet$, precedingTarget$) = 0 or index(followingTargetSet$, followingTarget$) = 0
-							goto ready
-						endif
-					endif
-					
-					# Skip if not from start
-					matchIndex = matchIndex + 1
-					if matchIndex < startAtMatchIndex
-						goto ready
-					endif
-					
-					# Proceed with annotation and output
-					#Annotation
-					if annotationBool = 1
-						select TextGrid 'gridName$'
-						plus Sound 'baseName$'
-						View & Edit
-						editor: "TextGrid " + gridName$
-						Select: 'begin_wordphon'-0.1, 'end_wordphon'+0.1
-						Zoom to selection
-						Zoom out
-						beginPause ("Don't click on spectrogram (selection lost), only on title bar; CTRL+N/O to zoom in/out.")
-							comment ("Annotate. Position in word: " + string$(iIndexTarget) + "; Nth target in word: " + string$(targetIndexInWord) + "; Nth match in Grid: "  + string$(matchIndex))
-							if nAnnotations = 0
-								comment ("You specified nAnnotations = 0.")
-							endif
-							if nAnnotations > 0
-								comment ("Field: " + annotationFieldLabel1$)
-								sentence ("annotationResponse1", "NA")
-							endif
-							if nAnnotations > 1
-								comment ("Field: " + annotationFieldLabel2$)
-								sentence ("annotationResponse2", "NA")
-							endif
-							if nAnnotations > 2
-								comment ("Field: " + annotationFieldLabel3$)
-								sentence ("annotationResponse3", "NA")
-							endif
-							if nAnnotations > 3
-								comment ("Field: " + annotationFieldLabel4$)
-								sentence ("annotationResponse4", "NA")
-							endif
-							if nAnnotations > 4
-								comment ("Field: " + annotationFieldLabel5$)
-								sentence ("annotationResponse5", "NA")
-							endif
-							if nAnnotations > 5
-								comment ("Field: " + annotationFieldLabel6$)
-								sentence ("annotationResponse6", "NA")
-							endif
-							if nAnnotations > 6
-								comment ("Field: " + annotationFieldLabel7$)
-								sentence ("annotationResponse7", "NA")
-							endif
-							if nAnnotations > 7
-								comment ("Field: " + annotationFieldLabel8$)
-								sentence ("annotationResponse8", "NA")
-							endif
-							if nAnnotations > 8
-								comment ("Field: " + annotationFieldLabel9$)
-								sentence ("annotationResponse9", "NA")
-							endif
-							if nAnnotations > 9
-								comment ("Field: " + annotationFieldLabel10$)
-								sentence ("annotationResponse10", "NA")
-							endif
-						endPause ("OK", 1)
-						Close
-					endif
-					# Write one output line per match
-					# Includes target position, surrounding context, and optional manual annotations
-					appendLine$ = string$(matchIndex) + tab$ + target$ + tab$ + baseName$ + tab$ + word_label$ + tab$ + phon_label$ + tab$ + fixed$(begin_wordphon, 3) + tab$ + fixed$(end_wordphon, 3) + tab$ + fixed$(duration_wordphon, 3) + tab$ + string$(interval_wordphon) + tab$ + speaker_label$ + tab$ + chunkAroundWord$ + tab$ + previousWordOrtho$ + tab$ + previousWordphonNospaces$ + tab$ + labelToSearch$ + tab$ + subsequentWordOrtho$ + tab$ + subsequentWordphonNospaces$ + tab$ + string$(labelLength) + tab$ + string$(targetIndexInWord) + tab$ + string$(iIndexTarget) + tab$ + precedingTarget$ + tab$ + followingTarget$ + tab$ + matchAcrossWordBoundary$ + tab$ + f0Min_prev_string$ + tab$ + f0TimeMin_prev_string$ + tab$ + f0Max_prev_string$ + tab$ + f0TimeMax_prev_string$ + tab$ + f0Mean_prev_string$ + tab$ + f0Min_current_string$ + tab$ + f0TimeMin_current_string$ + tab$ + f0Max_current_string$ + tab$ + f0TimeMax_current_string$ + tab$ + f0Mean_current_string$ + tab$ + f0Min_next_string$ + tab$ + f0TimeMin_next_string$ + tab$ + f0Max_next_string$ + tab$ + f0TimeMax_next_string$ + tab$ + f0Mean_next_string$ + tab$ + polytoniaLabel$
-					
-					if annotationBool = 1
-						if nAnnotations > 0
-							appendLine$ = appendLine$ + tab$ + annotationResponse1$
-						endif
-						if nAnnotations > 1
-							appendLine$ = appendLine$ + tab$ + annotationResponse2$
-						endif
-						if nAnnotations > 2
-							appendLine$ = appendLine$ + tab$ + annotationResponse3$
-						endif
-						if nAnnotations > 3
-							appendLine$ = appendLine$ + tab$ + annotationResponse4$
-						endif
-						if nAnnotations > 4
-							appendLine$ = appendLine$ + tab$ + annotationResponse5$
-						endif
-						if nAnnotations > 5
-							appendLine$ = appendLine$ + tab$ + annotationResponse6$
-						endif
-						if nAnnotations > 6
-							appendLine$ = appendLine$ + tab$ + annotationResponse7$
-						endif
-						if nAnnotations > 7
-							appendLine$ = appendLine$ + tab$ + annotationResponse8$
-						endif
-						if nAnnotations > 8
-							appendLine$ = appendLine$ + tab$ + annotationResponse9$
-						endif
-						if nAnnotations > 9
-							appendLine$ = appendLine$ + tab$ + annotationResponse10$
-						endif
-					endif
-					appendFileLine: fileCSV$, appendLine$
-					appendFileLine: fileTXT$, appendLine$
-					# Annotation finished and appended
-					# Break point in case of filter (ready)
-					label ready
-				endif
-			endfor
-		endif
-	endfor
+# Build one ordered match list per recording. A word can contribute several rows.
+stopSession = 0
+for iFile from first_file to last_file
+    fileName$ = wavList$#[iFile]
+    baseName$ = left$(fileName$, length(fileName$) - 4)
+    gridStem$ = grid_folder$ + "/" + baseName$
+    resultStem$ = results_folder$ + "/" + baseName$ + "_" + target$
+    if filterContext
+        resultStem$ = resultStem$ + "_ctx"
+    endif
+    if mode = 1
+        resultStem$ = resultStem$ + "_anno"
+    else
+        resultStem$ = resultStem$ + "_noAnno"
+    endif
+    path$ = resultStem$ + ".tsv"
+    mirror$ = resultStem$ + ".txt"
+    if fileReadable(path$) <> fileReadable(mirror$)
+        exitScript: "Incomplete output pair. Check both files before continuing: ", resultStem$
+    endif
+    if fileReadable(path$) and mode = 2
+        exitScript: "Automatic output already exists. Choose a new results folder: ", path$
+    endif
+    if not fileReadable(gridStem$ + ".TextGrid")
+        exitScript: "Missing TextGrid for ", fileName$
+    endif
+    if polytoniaBool and not fileReadable(gridStem$ + "_polytonia.TextGrid")
+        exitScript: "Missing Polytonia grid for ", fileName$, ". Check the folder or disable merging."
+    endif
+    appendInfoLine: "File ", iFile, "/", last_file, "   ", fileName$
+    soundId = Read from file: wav_folder$ + "/" + fileName$
+    duration = Get total duration
+    filteredId = Filter (stop Hann band): 900, 20000, 100
+    pitchId = To Pitch (raw autocorrelation): 0, 50, 800, 15, "yes", 0.03, 0.6, 0.01, 0.35, 0.14
+    removeObject: filteredId
+    gridId = Read from file: gridStem$ + ".TextGrid"
+    tierCount = Get number of tiers
+    if max(wordtier, phontier, speakertier, chunktier) > tierCount
+        removeObject: soundId, pitchId, gridId
+        exitScript: "Check tier numbers for ", fileName$, " (", tierCount, " tiers)."
+    endif
+    number_of_wordsphon = Get number of intervals: phontier
+    ortCount = Get number of intervals: wordtier
+    if ortCount <> number_of_wordsphon
+        removeObject: soundId, pitchId, gridId
+        exitScript: "Different ORT and KAN interval counts in ", fileName$
+    endif
+    for interval to ortCount
+        ortStart = Get starting point: wordtier, interval
+        kanStart = Get starting point: phontier, interval
+        if abs(ortStart - kanStart) > 0.000001
+            removeObject: soundId, pitchId, gridId
+            exitScript: "ORT and KAN boundaries differ at interval ", interval, " in ", fileName$
+        endif
+    endfor
+    if polytoniaBool
+        polyId = Read from file: gridStem$ + "_polytonia.TextGrid"
+        selectObject: gridId, polyId
+        mergedId = Merge
+        removeObject: gridId, polyId
+        gridId = mergedId
+        selectObject: gridId
+        numberOfTiersMerged = Get number of tiers
+        mergedPath$ = results_folder$ + "/" + baseName$ + "_merged.TextGrid"
+        if not fileReadable(mergedPath$)
+            Save as text file: mergedPath$
+        else
+            appendInfoLine: "Existing merged grid left intact. Using a fresh merge in memory."
+        endif
+    endif
+    @collectMatches
+    @loadResults
+    if mode = 2
+        for cursor to total
+            @saveMatch
+        endfor
+    elsif total > 0
+        @annotate
+    endif
+    removeObject: gridId, pitchId, soundId
+    appendInfoLine: saved, " of ", total, " saved in ", path$
+    if stopSession
+        goto done
+    endif
 endfor
+label done
 
-# Remove all objects from the Praat environment
-select all
-Remove
+procedure collectMatches
+    matchIndex = 0
+    for iWord to number_of_wordsphon
+
+        selectObject: gridId
+        word_label$ = Get label of interval... 'wordtier' 'iWord'
+        phon_label$ = Get label of interval... 'phontier' 'iWord'
+
+        if searchTier = 1
+            labelToSearch$ = replace$(phon_label$, " ", "", 0)
+
+        else
+            labelToSearch$ = word_label$
+        endif
+        labelLength = length(labelToSearch$)
+
+        # If the current word contains the target character, proceed
+        if index(labelToSearch$, target$) <> 0
+            # Get timing, speaker, context, and chunk information for the interval
+            begin_wordphon = Get starting point... 'phontier' 'iWord'
+            end_wordphon = Get end point... 'phontier' 'iWord'
+            duration_wordphon = (end_wordphon - begin_wordphon) * 1000
+            midpoint_wordphon = begin_wordphon + (end_wordphon - begin_wordphon) / 2
+            interval_wordphon = Get interval at time... 'phontier' 'midpoint_wordphon'
+            speakerAroundWordInterval = Get interval at time... 'speakertier' 'midpoint_wordphon'
+            speaker_label$ = Get label of interval... 'speakertier' 'speakerAroundWordInterval'
+            chunkAroundWordInterval = Get interval at time... 'chunktier' 'midpoint_wordphon'
+            chunkAroundWord$ = Get label of interval... 'chunktier' 'chunkAroundWordInterval'
+            if 'iWord'>1
+                previousWordOrtho$ = Get label of interval... 'wordtier' 'iWord'-1
+                previousWordphon$ = Get label of interval... 'phontier' 'iWord'-1
+                previousWordphonNospaces$ = replace$(previousWordphon$, " ", "", 0)
+            else
+                previousWordOrtho$ = "NA"
+                previousWordphon$ = "NA"
+                previousWordphonNospaces$ = "NA"
+            endif
+
+            if 'iWord'< number_of_wordsphon
+                subsequentWordOrtho$ = Get label of interval... 'wordtier' 'iWord'+1
+                subsequentWordphon$ = Get label of interval... 'phontier' 'iWord'+1
+                subsequentWordphonNospaces$ = replace$(subsequentWordphon$, " ", "", 0)
+            else
+                subsequentWordOrtho$ = "NA"
+                subsequentWordphon$ = "NA"
+                subsequentWordphonNospaces$ = "NA"
+            endif
+
+            #  Polytonia extraction
+
+            #  Polytonia label extraction over word span
+            if polytoniaBool = 1
+                polytoniaIndexBegin = Get interval at time... 'numberOfTiersMerged' begin_wordphon
+                polytoniaIndexEnd = Get interval at time... 'numberOfTiersMerged' end_wordphon
+                polytoniaLabel$ = ""
+                for i from polytoniaIndexBegin to polytoniaIndexEnd
+                    thisLabel$ = Get label of interval... 'numberOfTiersMerged' i
+                    if length(thisLabel$) > 0
+                        if length(polytoniaLabel$) = 0
+                            polytoniaLabel$ = thisLabel$
+                        else
+                            polytoniaLabel$ = polytoniaLabel$ + "/" + thisLabel$
+                        endif
+                    endif
+                endfor
+                if length(polytoniaLabel$) = 0
+                    polytoniaLabel$ = "NA"
+                endif
+            else
+                polytoniaLabel$ = "NA"
+            endif
+
+            #  F0 Extraction
+            # Get time boundaries from the wordtier
+            if 'iWord' > 1
+                begin_prev = Get starting point... 'wordtier' 'iWord' - 1
+                end_prev = Get end point... 'wordtier' 'iWord' - 1
+            else
+                begin_prev = -1
+                end_prev = -1
+            endif
+            begin_current = begin_wordphon
+            end_current = end_wordphon
+            if 'iWord' < number_of_wordsphon
+                begin_next = Get starting point... 'wordtier' 'iWord' + 1
+                end_next = Get end point... 'wordtier' 'iWord' + 1
+            else
+                begin_next = -1
+                end_next = -1
+            endif
+
+            selectObject: pitchId
+            pitchColumns$ = ""
+            @pitchWindow: begin_prev, end_prev
+            @pitchWindow: begin_current, end_current
+            @pitchWindow: begin_next, end_next
+
+            # Count every occurrence in the word, even if filtered out.
+            selectObject: gridId
+            targetIndexInWord = 0
+            for iIndexTarget from 1 to labelLength
+                if mid$(labelToSearch$, iIndexTarget, 1) = target$
+                    targetIndexInWord = targetIndexInWord + 1
+                    # Default context values
+                    precedingTarget$ = "NA"
+                    followingTarget$ = "NA"
+                    matchAcrossWordBoundary$ = "no"
+                    if filterContext = 1
+                        # Determine preceding target
+                        if iIndexTarget > 1
+                            precedingTarget$ = mid$(labelToSearch$, iIndexTarget - 1, 1)
+                        else
+                            if searchTier = 1
+                                if previousWordphonNospaces$ <> "NA" and length(previousWordphonNospaces$) > 0
+                                    precedingTarget$ = right$(previousWordphonNospaces$, 1)
+                                    matchAcrossWordBoundary$ = "preceding"
+                                endif
+                            else
+                                if previousWordOrtho$ <> "NA" and length(previousWordOrtho$) > 0
+                                    precedingTarget$ = right$(previousWordOrtho$, 1)
+                                    matchAcrossWordBoundary$ = "preceding"
+                                endif
+                            endif
+                        endif
+                        # Determine following target
+                        if iIndexTarget < labelLength
+                            followingTarget$ = mid$(labelToSearch$, iIndexTarget + 1, 1)
+                        else
+                            if searchTier = 1
+                                if subsequentWordphonNospaces$ <> "NA" and length(subsequentWordphonNospaces$) > 0
+                                    followingTarget$ = left$(subsequentWordphonNospaces$, 1)
+                                    matchAcrossWordBoundary$ = "following"
+                                endif
+                            else
+                                if subsequentWordOrtho$ <> "NA" and length(subsequentWordOrtho$) > 0
+                                    followingTarget$ = left$(subsequentWordOrtho$, 1)
+                                    matchAcrossWordBoundary$ = "following"
+                                endif
+                            endif
+                        endif
+                        # Both immediate neighbours must match.
+                        if precedingTarget$ = "NA" or followingTarget$ = "NA" or index(precedingTargetSet$, precedingTarget$) = 0 or index(followingTargetSet$, followingTarget$) = 0
+                            goto ready
+                        endif
+                    endif
+
+                    # Assign an index only after context filtering.
+                    matchIndex = matchIndex + 1
+                    data$[matchIndex] = string$(matchIndex) + tab$ + target$ + tab$ + baseName$ + tab$ + word_label$ + tab$ + phon_label$
+                    data$[matchIndex] = data$[matchIndex] + tab$ + fixed$(begin_wordphon, 3) + tab$ + fixed$(end_wordphon, 3) + tab$ + fixed$(duration_wordphon, 3) + tab$ + string$(interval_wordphon) + tab$ + speaker_label$
+                    data$[matchIndex] = data$[matchIndex] + tab$ + chunkAroundWord$ + tab$ + previousWordOrtho$ + tab$ + previousWordphonNospaces$ + tab$ + labelToSearch$ + tab$ + subsequentWordOrtho$
+                    data$[matchIndex] = data$[matchIndex] + tab$ + subsequentWordphonNospaces$ + tab$ + string$(labelLength) + tab$ + string$(targetIndexInWord) + tab$ + string$(iIndexTarget) + tab$ + precedingTarget$
+                    data$[matchIndex] = data$[matchIndex] + tab$ + followingTarget$ + tab$ + matchAcrossWordBoundary$ + pitchColumns$ + tab$ + polytoniaLabel$
+                    if length(data$[matchIndex]) - length(replace$(data$[matchIndex], tab$, "", 0)) <> 37 or index(data$[matchIndex], newline$)
+                        @reject: "A grid label contains a tab or line break."
+                    endif
+                    onset[matchIndex] = begin_wordphon
+                    offset[matchIndex] = end_wordphon
+                    context$[matchIndex] = previousWordOrtho$ + "    [ " + word_label$ + " ]    " + subsequentWordOrtho$
+                    location$[matchIndex] = labelToSearch$ + "   |   " + target$ + " at position " + string$(iIndexTarget) + "   |   occurrence " + string$(targetIndexInWord) + "   |   interval " + string$(interval_wordphon)
+                    label ready
+                endif
+            endfor
+        endif
+    endfor
+    total = matchIndex
+endproc
+
+# Append the same five quantities for each of the three word windows.
+# Preserve v1.1's -1.000 at a recording edge and NA for an unvoiced window.
+procedure pitchWindow: .begin, .end
+    if .begin >= 0 and .end > .begin
+        .minimum = Get minimum: .begin, .end, "Hertz", "Parabolic"
+        .minTime = Get time of minimum: .begin, .end, "Hertz", "Parabolic"
+        .maximum = Get maximum: .begin, .end, "Hertz", "Parabolic"
+        .maxTime = Get time of maximum: .begin, .end, "Hertz", "Parabolic"
+        .mean = Get mean: .begin, .end, "Hertz"
+        .values# = { .minimum, .minTime, .maximum, .maxTime, .mean }
+    else
+        .values# = { -1, -1, -1, -1, -1 }
+    endif
+    for .i to 5
+        if .values#[.i] = undefined
+            pitchColumns$ = pitchColumns$ + tab$ + "NA"
+        else
+            pitchColumns$ = pitchColumns$ + tab$ + fixed$(.values#[.i], 3)
+        endif
+    endfor
+endproc
+
+# A saved file must be a contiguous prefix of this recording's current matches.
+# Compare the entire extracted row, including timing and context, before resuming.
+procedure loadResults
+    saved = 0
+    backedUp = 0
+    for m to total
+        for field to nFields
+            draft$[m,field] = "NA"
+        endfor
+    endfor
+    if fileReadable(path$)
+        if readFile$(path$) <> readFile$(mirror$)
+            @reject: "The TSV and TXT contents differ."
+        endif
+        lines$# = readLinesFromFile$# (path$)
+        if size(lines$#) < 1
+            @reject: "Empty output."
+        endif
+        if lines$#[1] <> header$
+            @reject: "Different columns. Check the annotation field names and order."
+        endif
+        saved = size(lines$#) - 1
+        if saved > total
+            @reject: "More saved rows than matches."
+        endif
+        for m to saved
+            row$[m] = lines$#[m+1]
+            rest$ = row$[m]
+            prefix$ = data$[m]
+            if left$(rest$, length(prefix$)) <> prefix$
+                @reject: "Different match at row " + string$(m) + ". Check the source files and settings."
+            endif
+            rest$ = mid$(rest$, length(prefix$) + 1, length(rest$))
+            for field to nFields
+                if left$(rest$, 1) <> tab$
+                    @reject: "Missing field at match " + string$(m)
+                endif
+                rest$ = mid$(rest$, 2, length(rest$))
+                sep = index(rest$ + tab$, tab$)
+                draft$[m,field] = left$(rest$, sep - 1)
+                rest$ = mid$(rest$, sep, length(rest$))
+            endfor
+            if rest$ <> ""
+                @reject: "Extra column at match " + string$(m)
+            endif
+        endfor
+    endif
+    if mode = 1 and start_match > min(total, saved + 1) and total > 0
+        @reject: "Start match would skip unsaved rows. Use 0 to resume."
+    endif
+    if not fileReadable(path$)
+        writeFileLine: path$, header$
+        writeFileLine: mirror$, header$
+    endif
+    if mode = 1
+        checkpoint$ = readFile$(path$)
+        if right$(checkpoint$, 1) <> newline$
+            @reject: "Incomplete last line. Check both files for a truncated save."
+        endif
+    endif
+endproc
+
+procedure reject: .reason$
+    removeObject: gridId, pitchId, soundId
+    exitScript: .reason$, " No rows changed. Check ", path$
+endproc
+
+procedure annotate
+    cursor = min(total, saved + 1)
+    if start_match > 0
+        cursor = start_match
+    endif
+    notice$ = ""
+    if saved > 0
+        notice$ = "Resuming. " + string$(saved) + " saved. Back keeps drafts until you exit."
+    endif
+    while not stopSession
+        if cursor > total
+            @finishDialog
+            if finish = 1
+                stopSession = 1
+            elsif finish = 2
+                cursor = total
+            else
+                goto fileDone
+            endif
+        else
+            @matchDialog
+            notice$ = ""
+            if action = 1
+                stopSession = 1
+            else
+                valid = 1
+                for field to nFields
+                    if index(draft$[cursor,field], tab$) or index(draft$[cursor,field], newline$)
+                        valid = 0
+                    endif
+                endfor
+                if not valid
+                    notice$ = "Remove tabs and line breaks before continuing."
+                elsif action = 2
+                    if cursor > 1
+                        cursor = cursor - 1
+                    else
+                        notice$ = "First match in this file. Your draft is still here."
+                    endif
+                else
+                    @saveMatch
+                    if action = 3
+                        stopSession = 1
+                    else
+                        cursor = cursor + 1
+                    endif
+                endif
+            endif
+        endif
+    endwhile
+    label fileDone
+endproc
+
+procedure saveMatch
+    if mode = 1
+        if not fileReadable(path$) or not fileReadable(mirror$)
+            @reject: "An output file was moved during annotation."
+        endif
+        if readFile$(path$) <> checkpoint$ or readFile$(mirror$) <> checkpoint$
+            @reject: "Output was changed outside this session."
+        endif
+    endif
+    updated$ = data$[cursor]
+    for field to nFields
+        updated$ = updated$ + tab$ + draft$[cursor,field]
+    endfor
+    if cursor = saved + 1
+        appendFileLine: path$, updated$
+        appendFileLine: mirror$, updated$
+        row$[cursor] = updated$
+        saved = cursor
+    elsif cursor <= saved
+        if updated$ <> row$[cursor]
+            # Keep one pre-edit snapshot per session. Never overwrite an earlier backup.
+            if not backedUp
+                backup = 1
+                while fileReadable(path$ + ".bak" + string$(backup))
+                    backup = backup + 1
+                endwhile
+                writeFile: path$ + ".bak" + string$(backup), readFile$(path$)
+                backedUp = 1
+            endif
+            row$[cursor] = updated$
+            text$ = header$ + newline$
+            for m to saved
+                text$ = text$ + row$[m] + newline$
+            endfor
+            writeFile: path$, text$
+            writeFile: mirror$, text$
+        endif
+    else
+        @reject: "Non-contiguous save."
+    endif
+    if mode = 1
+        checkpoint$ = readFile$(path$)
+    endif
+endproc
+
+# Keep the interactive commands separate so batch tests can drive the same state machine.
+procedure matchDialog
+    selectObject: soundId, gridId
+    View & Edit
+    editor: gridId
+        Select: max(0, onset[cursor] - 0.1), min(duration, offset[cursor] + 0.1)
+        Zoom to selection
+        Zoom out
+        beginPause: "PolyMaus  |  " + baseName$ + "  |  " + string$(cursor) + " of " + string$(total)
+            comment: context$[cursor]
+            comment: location$[cursor]
+            if cursor <= saved
+                comment: "Saved match. Save replaces this row. Back keeps your draft."
+            else
+                comment: "New match. Back keeps your draft. Stop discards unsaved edits."
+            endif
+            if notice$ <> ""
+                comment: notice$
+            endif
+            for field to nFields
+                comment: labels$#[field]
+                sentence: "Value_" + string$(field), draft$[cursor,field]
+            endfor
+        action = endPause ("Stop", "Back", "Save and stop", "Save and next", 4, 1)
+        Close
+    endeditor
+    if action <> 1
+        for field to nFields
+            draft$[cursor,field] = value_'field'$
+        endfor
+    endif
+endproc
+
+procedure finishDialog
+    beginPause: "PolyMaus  |  " + baseName$
+        comment: "All " + string$(saved) + " matches saved. Back reopens the last match."
+        comment: "Finish file continues to the next selected recording."
+    finish = endPause ("Stop", "Back", "Finish file", 3, 1)
+endproc
