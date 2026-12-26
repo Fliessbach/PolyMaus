@@ -1,4 +1,4 @@
-# Testing PolyMaus 1.2-dev
+# Testing PolyMaus 1.2 RC1
 
 ## Five-minute test in Praat
 
@@ -18,10 +18,18 @@ Install Python 3 and Praat. No third-party Python packages are needed. From the 
 
 ```powershell
 $env:PRAAT = 'C:\path\to\Praat.exe'
-python -B tests/test_workflow.py
+python -B -m unittest discover -s tests -v
 ```
 
 The runner invokes Praat 7 with `--FULL-TRUST` so it can write synthetic files in a temporary directory. Review the scripts before running them. The automated test driver substitutes scripted actions for the two dialog procedures. Praat runs the production match extraction, navigation, validation, resumption, backup and export code. Live editor interactions require the manual test above.
+
+## Building and testing the interview preset
+
+Run `python -B tools/package_rc.py` from the repository root to create a fresh ZIP. An optional output path selects a new archive name. The builder refuses to overwrite an existing archive. It presets the form, directories, tier checks and search settings, and translates UI strings. Both builds use the recording loop, matching, annotation dialogs, validation and file I/O in `PolyMaus.praat`.
+
+The multi-file tests extract the ZIP, create three synthetic recordings and verify the numbered list, input checks, single selection, ranges, independent resumption, completed-file skipping, corrections and stopping at a file boundary. One test opens the same saved output in both builds.
+
+For a live batch check, save and stop midway through the second recording. Rerun the same selection and verify that the first recording is skipped and the first unsaved match of the second recording appears. Back at match 1 must stay in that recording. Select the completed file alone and enter a saved match number for review.
 
 ## Changes since the GitHub 1.0 script
 

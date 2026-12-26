@@ -8,4 +8,10 @@
 !/tests/
 !/tests/fixture.praat
 !/tests/test_workflow.py
+!/tests/test_multi.py
+!/docs/
+!/docs/README_DE.txt
+!/docs/README_EN.txt
+!/tools/
+!/tools/package_rc.py
 /private/

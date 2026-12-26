@@ -1,4 +1,4 @@
-# PolyMaus 1.2-dev | Jan Fliessbach | MPL-2.0
+# PolyMaus 1.2 RC1 | Jan Fliessbach | MPL-2.0
 # Open this script in Praat, then choose Run. See README.md for examples.
 # Enter existing folders. Both slash styles work on Windows.
 form PolyMaus
@@ -21,7 +21,7 @@ form PolyMaus
         button Manual
         button Automatic
     sentence Fields var, notes
-    natural First_file 1
+    integer First_file_(0_for_list) 1
     integer Last_file_(0_for_all) 0
     integer Start_match_(0_to_resume) 0
 endform
@@ -36,13 +36,15 @@ filterContext = filter_context
 precedingTargetSet$ = before$
 followingTargetSet$ = after$
 polytoniaBool = merge_polytonia
+checkMausTiers = 0
+# Shared workflow. The project build changes only the setup above and UI strings.
 if length(target$) <> 1 or index("/\:*?""<>|", target$) or index_regex(target$, "\s")
     exitScript: "Choose one character suitable for use in a filename."
 endif
 if filterContext and (before$ = "" or after$ = "")
     exitScript: "Specify both context sets or turn off context filtering."
 endif
-if not folderExists(wav_folder$) or not folderExists(grid_folder$) or not folderExists(results_folder$)
+if not folderExists(wav_folder$) or not folderExists(grid_folder$) or (first_file <> 0 and not folderExists(results_folder$))
     exitScript: "Check the WAV, grid and results folders. All three must exist."
 endif
 if start_match < 0
@@ -52,11 +54,22 @@ wavList$# = fileNames$# (wav_folder$ + "/*.wav")
 if size(wavList$#) = 0
     exitScript: "No .wav files found in ", wav_folder$
 endif
+if first_file = 0
+    writeInfoLine: "WAV files in ", wav_folder$
+    for iFile to size(wavList$#)
+        @recordingPaths
+        appendInfoLine: iFile, tab$, fileName$, missing$
+    endfor
+    goto done
+endif
 if last_file = 0
     last_file = size(wavList$#)
 endif
-if first_file > last_file or last_file > size(wavList$#)
+if first_file < 1 or first_file > last_file or last_file > size(wavList$#)
     exitScript: "Select a file range within 1 to ", size(wavList$#), "."
+endif
+if start_match > 0 and (first_file <> last_file or mode <> 1)
+    exitScript: "To review a match, select one file in manual mode. For a range use start match 0."
 endif
 
 header$ = "matchIndex" + tab$ + "target" + tab$ + "fileName" + tab$ + "word_label" + tab$ + "phon_label"
@@ -87,12 +100,17 @@ if mode = 1 and fields$ <> ""
     endfor
 endif
 
-# Build one ordered match list per recording. A word can contribute several rows.
-stopSession = 0
-for iFile from first_file to last_file
+procedure recordingPaths
     fileName$ = wavList$#[iFile]
     baseName$ = left$(fileName$, length(fileName$) - 4)
     gridStem$ = grid_folder$ + "/" + baseName$
+    missing$ = ""
+    if not fileReadable(gridStem$ + ".TextGrid")
+        missing$ = "    Missing: " + baseName$ + ".TextGrid"
+    endif
+    if polytoniaBool and not fileReadable(gridStem$ + "_polytonia.TextGrid")
+        missing$ = missing$ + "    Missing: " + baseName$ + "_polytonia.TextGrid"
+    endif
     resultStem$ = results_folder$ + "/" + baseName$ + "_" + target$
     if filterContext
         resultStem$ = resultStem$ + "_ctx"
@@ -104,17 +122,33 @@ for iFile from first_file to last_file
     endif
     path$ = resultStem$ + ".tsv"
     mirror$ = resultStem$ + ".txt"
+endproc
+
+# The list and the range use identical file numbers, including incomplete sets.
+# Check all selected inputs before opening any output for writing.
+for iFile from first_file to last_file
+    @recordingPaths
+    if missing$ <> ""
+        exitScript: fileName$, missing$
+    endif
     if fileReadable(path$) <> fileReadable(mirror$)
         exitScript: "Incomplete output pair. Check both files before continuing: ", resultStem$
     endif
     if fileReadable(path$) and mode = 2
         exitScript: "Automatic output already exists. Choose a new results folder: ", path$
     endif
-    if not fileReadable(gridStem$ + ".TextGrid")
-        exitScript: "Missing TextGrid for ", fileName$
+endfor
+
+# Build one ordered match list per recording. A word can contribute several rows.
+stopSession = 0
+skippedFiles = 0
+for iFile from first_file to last_file
+    @recordingPaths
+    if fileReadable(path$) <> fileReadable(mirror$)
+        exitScript: "Incomplete output pair. Check both files before continuing: ", resultStem$
     endif
-    if polytoniaBool and not fileReadable(gridStem$ + "_polytonia.TextGrid")
-        exitScript: "Missing Polytonia grid for ", fileName$, ". Check the folder or disable merging."
+    if fileReadable(path$) and mode = 2
+        exitScript: "Automatic output already exists. Choose a new results folder: ", path$
     endif
     appendInfoLine: "File ", iFile, "/", last_file, "   ", fileName$
     soundId = Read from file: wav_folder$ + "/" + fileName$
@@ -127,6 +161,16 @@ for iFile from first_file to last_file
     if max(wordtier, phontier, speakertier, chunktier) > tierCount
         removeObject: soundId, pitchId, gridId
         exitScript: "Check tier numbers for ", fileName$, " (", tierCount, " tiers)."
+    endif
+    if checkMausTiers
+        ortName$ = Get tier name: wordtier
+        kanName$ = Get tier name: phontier
+        speakerName$ = Get tier name: speakertier
+        chunkName$ = Get tier name: chunktier
+        if ortName$ <> "ORT-MAU" or kanName$ <> "KAN-MAU" or chunkName$ <> "TRN" or (speakerName$ <> "SPD" and speakerName$ <> "SPK-MAU")
+            removeObject: soundId, pitchId, gridId
+            exitScript: "Check tier assignment: ", ortName$, ", ", kanName$, ", ", speakerName$, ", ", chunkName$
+        endif
     endif
     number_of_wordsphon = Get number of intervals: phontier
     ortCount = Get number of intervals: wordtier
@@ -158,11 +202,19 @@ for iFile from first_file to last_file
         endif
     endif
     @collectMatches
+    hadResults = fileReadable(path$)
+    if hadResults <> fileReadable(mirror$) or (hadResults and mode = 2)
+        @reject: "Output was changed outside this session."
+    endif
     @loadResults
     if mode = 2
         for cursor to total
             @saveMatch
         endfor
+    elsif hadResults and saved = total and start_match = 0
+        # Only skip a fully validated pair. An explicit index always opens review.
+        skippedFiles = skippedFiles + 1
+        appendInfoLine: "Already complete, skipped: ", fileName$
     elsif total > 0
         @annotate
     endif
@@ -172,6 +224,9 @@ for iFile from first_file to last_file
         goto done
     endif
 endfor
+if mode = 1
+    appendInfoLine: "Completed recordings skipped: ", skippedFiles
+endif
 label done
 
 procedure collectMatches
@@ -411,7 +466,7 @@ procedure loadResults
             endif
         endfor
     endif
-    if mode = 1 and start_match > min(total, saved + 1) and total > 0
+    if mode = 1 and start_match > min(total, saved + 1)
         @reject: "Start match would skip unsaved rows. Use 0 to resume."
     endif
     if not fileReadable(path$)
@@ -538,6 +593,9 @@ procedure matchDialog
         Zoom to selection
         Zoom out
         beginPause: "PolyMaus  |  " + baseName$ + "  |  " + string$(cursor) + " of " + string$(total)
+            if first_file <> last_file
+                comment: "File " + string$(iFile) + " / " + string$(last_file) + "    " + fileName$
+            endif
             comment: context$[cursor]
             comment: location$[cursor]
             if cursor <= saved
@@ -548,23 +606,38 @@ procedure matchDialog
             if notice$ <> ""
                 comment: notice$
             endif
-            for field to nFields
-                comment: labels$#[field]
-                sentence: "Value_" + string$(field), draft$[cursor,field]
-            endfor
+            if fields$ = "var, com"
+                sentence: "Var", draft$[cursor,1]
+                sentence: "Com", draft$[cursor,2]
+                comment: "Save and next saves this row. Back keeps drafts until you exit."
+            else
+                for field to nFields
+                    comment: labels$#[field]
+                    sentence: "Value_" + string$(field), draft$[cursor,field]
+                endfor
+            endif
         action = endPause ("Stop", "Back", "Save and stop", "Save and next", 4, 1)
         Close
     endeditor
     if action <> 1
-        for field to nFields
-            draft$[cursor,field] = value_'field'$
-        endfor
+        if fields$ = "var, com"
+            draft$[cursor,1] = var$
+            draft$[cursor,2] = com$
+        else
+            for field to nFields
+                draft$[cursor,field] = value_'field'$
+            endfor
+        endif
     endif
 endproc
 
 procedure finishDialog
     beginPause: "PolyMaus  |  " + baseName$
         comment: "All " + string$(saved) + " matches saved. Back reopens the last match."
-        comment: "Finish file continues to the next selected recording."
+        if iFile < last_file
+            comment: "Finish file continues to the next selected recording."
+        else
+            comment: "Finish file ends the session."
+        endif
     finish = endPause ("Stop", "Back", "Finish file", 3, 1)
 endproc
