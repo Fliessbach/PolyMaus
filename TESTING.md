@@ -1,12 +1,12 @@
-# Testing PolyMaus 1.2 RC1
+# Testing PolyMaus 1.2 RC2
 
 ## Five-minute test in Praat
 
 Use a fresh folder and a recent Praat. Copy `tests/fixture.praat` into the folder and run it once. It creates a three-second synthetic tone, a four-tier grid and a Polytonia grid with no real speech. The example labels are *cada dedo nada*.
 
-1. Open `PolyMaus.praat` and point all three folder fields at the example folder. Set the tier numbers to **1, 2, 3, 4**, in that order. Keep Graphemes, target d, context and merging enabled, Manual, and fields `var, notes`. Leave Start match at 0.
+1. Open `PolyMaus.praat` and point all three folder fields at the example folder. Set the tier numbers to **1, 2, 3, 4**, in that order. Keep Graphemes, target d, context and merging enabled, Manual, and fields `var, notes`. Leave First file at −1. Confirm the form. Open **Options**, check the tier settings, go back from the target step and check that your settings persist. Complete setup and choose **Start**.
 2. Check that the first selection is inside the recording. Type 2 for the first match and press Enter. Save 3 for the first d in *dedo*.
-3. At the second d in *dedo*, type 8 and press **Back**. The first d in that word should show 3. Correct it to 1 and choose **Save and next**. The second d should still show your draft 8. Choose **Save and stop**.
+3. At the second d in *dedo*, type 8 and press **Back**. The first d in that word should show 3. Correct it to 1 and choose **Next**. The second d should still show your draft 8. Choose **Pause**.
 4. Rerun with the same settings. You should land at match 4, *nada*. Save 2. Use **Back** on the completion dialog to correct the last match to 3, then finish the file.
 5. Check both example outputs. Each should have exactly four rows after the header, numbered 1, 2, 3, 4. The var column should be **2, 1, 8, 3**. Check that any unrelated Praat objects are still present.
 
@@ -21,20 +21,22 @@ $env:PRAAT = 'C:\path\to\Praat.exe'
 python -B -m unittest discover -s tests -v
 ```
 
-The runner invokes Praat 7 with `--FULL-TRUST` so it can write synthetic files in a temporary directory. Review the scripts before running them. The automated test driver substitutes scripted actions for the two dialog procedures. Praat runs the production match extraction, navigation, validation, resumption, backup and export code. Live editor interactions require the manual test above.
+The runner passes `--FULL-TRUST` when the installed Praat advertises that flag. Review the scripts before running them. The automated test driver substitutes scripted actions for the relevant dialog procedures. Praat runs the production match extraction, navigation, validation, resumption, backup and export code. Live editor interactions require the manual test above.
+
+On Windows the RC2 tests passed with Praat 6.4.33 and 7.0.03. Live checks used synthetic audio in the German preset. On 6.4.33 the single recording opened in the editor and Pause saved the match. On 7.0.03 the checks included a multi-file range, choosing a saved match, and following the guided setup through to the editor.
 
 ## Building and testing the interview preset
 
-Run `python -B tools/package_rc.py` from the repository root to create a fresh ZIP. An optional output path selects a new archive name. The builder refuses to overwrite an existing archive. It presets the form, directories, tier checks and search settings, and translates UI strings. Both builds use the recording loop, matching, annotation dialogs, validation and file I/O in `PolyMaus.praat`.
+Run `python -B tools/package_rc.py` from the repository root to create a fresh ZIP. An optional output path selects a new archive name. The builder refuses to overwrite an existing archive. It replaces the initial form with project defaults for directories, tier checks and search settings, and translates UI strings. Both builds use the recording loop, matching, annotation dialogs, validation and file I/O in `PolyMaus.praat`.
 
 The multi-file tests extract the ZIP, create three synthetic recordings and verify the numbered list, input checks, single selection, ranges, independent resumption, completed-file skipping, corrections and stopping at a file boundary. One test opens the same saved output in both builds.
 
-For a live batch check, save and stop midway through the second recording. Rerun the same selection and verify that the first recording is skipped and the first unsaved match of the second recording appears. Back at match 1 must stay in that recording. Select the completed file alone and enter a saved match number for review.
+For a live batch check, save and stop midway through the second recording. Rerun the same selection and verify that the first recording is skipped and the first unsaved match of the second recording appears. Back at match 1 must stay in that recording. Select a completed recording in the first menu and choose **Review**. Check both matches in *dedo* have distinct positions. Confirm the word and position in the editor. Check Cancel and missing inputs before starting another run.
 
 ## Changes since the GitHub 1.0 script
 
 - Retains the local 1.1 switch to TSV plus a TXT mirror. Removes personal directory defaults and the unused syllable tier input.
-- Consolidates setup into one form. Supports up to ten named annotation fields, draft-preserving Back, editing, explicit stopping, checked resume and final review.
+- Offers guided setup from the recording picker. The generic version also accepts the existing numeric command-line inputs. Supports up to ten named annotation fields, draft-preserving Back, editing, explicit stopping, checked resume and final review.
 - Uses the selected results folder. Checks tier alignment, output integrity and field names, preserves correction backups and avoids clearing unrelated Praat objects.
 - Keeps the analysis column order and pitch settings. The literal missing-context sentinel can no longer match a filter set by accident. Search targets must be single characters suitable for filenames.
 

@@ -1,4 +1,4 @@
-"""Run with Python 3 and a trusted Praat 7 executable in the PRAAT environment variable."""
+"""Run with Python 3 and a trusted Praat executable in the PRAAT environment variable."""
 import os
 from pathlib import Path
 import shutil
@@ -9,10 +9,12 @@ import unittest
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE.parent / "PolyMaus.praat"
 PRAAT = os.environ.get("PRAAT", "praat")
+HELP = subprocess.run([PRAAT, "--utf8", "--help"], capture_output=True, timeout=15)
+TRUST = ["--FULL-TRUST"] if b"--FULL-TRUST" in HELP.stdout + HELP.stderr else []
 
 
 def praat(script, *args, error=None):
-    cmd = [PRAAT, "--utf8", "--FULL-TRUST", "--run", str(script), *map(str, args)]
+    cmd = [PRAAT, "--utf8", *TRUST, "--run", str(script), *map(str, args)]
     run = subprocess.run(cmd, encoding="utf-8", capture_output=True, timeout=40)
     if error is not None:
         assert run.returncode and error in run.stderr, run.stdout + run.stderr

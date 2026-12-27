@@ -1,5 +1,6 @@
 """Exercise multi-file operation on the extracted RC and on the generic script."""
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
@@ -40,10 +41,40 @@ class MultipleRecordings(unittest.TestCase):
             for suffix in [".wav", ".TextGrid", "_polytonia.TextGrid"]:
                 shutil.copyfile(base/("example"+suffix), self.folder/(name+suffix))
 
-    def run_batch(self, first=1, last=0, start=0, events=None, generic=False, error=None):
+    def run_batch(self, first=1, last=0, start=0, events=None, generic=False, error=None,
+                  pages=None, cancel=False):
         script = SCRIPT if generic else self.rc
+        code = script.read_text(encoding="utf-8-sig")
+        # Substitute user responses only. Run the actual range, review and setup logic.
+        if not generic:
+            menu = f'''if warning$ <> ""
+        exitScript: warning$
+    endif
+    fromFile = {first}
+    toFile = {last or "nFiles"}
+    choiceAction = {1 if cancel else 3 if start else '3 + (mode = 1)'}'''
+            if pages:
+                code = code.replace("@chooseRecordings", "visit = 0\n    @chooseRecordings", 1)
+                menu += f'''
+    if visit = 0
+        choiceAction = 2
+    else
+        assert visit = {len(pages)}
+    endif'''
+                steps = "visit = visit + 1\n    movePage = 3\n"
+                for i,(page,answer) in enumerate(pages,1):
+                    steps += f'    {"if" if i == 1 else "elsif"} visit = {i}\n'
+                    steps += f"        assert page = {page}\n        {answer}\n"
+                steps += '    else\n        exitScript: "Unexpected page"\n    endif'
+                code = self.substitute(code, "settingsPage", steps)
+            code = self.substitute(code, "fileMenu", menu)
+            code = self.substitute(code, "matchMenu", f'''assert saved >= {start}
+    assert index(matchLabel$[1], "[ cada ]") > 0
+    assert index(matchLabel$[1], "Pos. 3") > 0
+    reviewAction = 2
+    chosenMatch = {start}''')
         if events is not None:
-            code = script.read_text(encoding="utf-8-sig").split("procedure matchDialog\n")[0]
+            code = code.split("procedure matchDialog\n")[0]
             code = code.replace("stopSession = 0", "stopSession = 0\nstep = 0")
             code += "procedure matchDialog\n    step = step + 1\n"
             for i,(name,index,old,new,action) in enumerate(events,1):
@@ -64,17 +95,24 @@ procedure finishDialog
 endproc
 appendInfoLine: "visited=",step
 '''
+        if not generic or events is not None:
             script = self.root/"actions.praat"
             script.write_text(code, encoding="utf-8")
         settings = []
         if generic:
             self.out.mkdir(exist_ok=True)
             settings = [self.folder,self.folder,self.out,1,2,13,15,"Graphemes",
-                        "d",1,"aeiou","haeiou",1,"Manual","var, com"]
-        output = praat(script,*settings,first,last,start,error=error)
+                        "d",1,"aeiou","haeiou",1,"Manual","var, com",first,last,start]
+        output = praat(script,*settings,error=error)
         if events is not None:
             self.assertIn(f"visited={len(events)}",output)
         return output
+
+    def substitute(self, code, name, body):
+        edited, n = re.subn(rf"(?ms)^procedure {name}\n.*?^endproc$",
+                            lambda _: f"procedure {name}\n    {body}\nendproc", code)
+        self.assertEqual(n, 1)
+        return edited
 
     def path(self,name):
         return self.out/(name+"_d_ctx_anno.tsv")
@@ -90,19 +128,39 @@ appendInfoLine: "visited=",step
 
     def test_inventory_and_selection(self):
         (self.folder/"gamma_polytonia.TextGrid").unlink()
-        listing = self.run_batch(first=0)
+        self.run_batch(cancel=True)
+        self.run_batch(error="gamma_polytonia.TextGrid")
+        self.run_batch(3,2,error="Bis")
+        self.run_batch(1,1,1,error="Noch keine Treffer")
+        self.assertFalse(self.out.exists())
+        listing = self.run_batch(first=0,generic=True)
         self.assertIn("1\talpha.wav",listing)
         self.assertIn("3\tgamma.wav",listing)
-        self.assertIn("Fehlt: gamma_polytonia.TextGrid",listing)
-        self.assertFalse(self.out.exists())
-        self.run_batch(error="gamma_polytonia.TextGrid")
-        self.run_batch(3,2,error="Bereich")
-        self.run_batch(1,4,error="Bereich")
-        self.run_batch(1,2,1,error="nur eine Datei")
+        self.assertIn("Missing: gamma_polytonia.TextGrid",listing)
+        self.run_batch(3,2,generic=True,error="range")
+        self.run_batch(1,4,generic=True,error="range")
+        self.run_batch(1,2,1,generic=True,error="select one file")
         self.assertFalse(list(self.out.glob("*.tsv")))
         self.run_batch(2,2,events=[("beta",1,"NA","3",3)])
         self.assertEqual(self.codes("beta"),["3"])
         self.assertFalse(self.path("alpha").exists())
+
+    def test_guided_settings(self):
+        # Back skips context when filtering is off. Automatic skips both field dialogs.
+        self.run_batch(2,2,pages=[
+            (1,""), (2,"editFilter = 0"), (4,"movePage = 2"),
+            (2,"assert editFilter = 0"), (4,"editPoly = 0"), (5,"editMode = 2")])
+        rows = text(self.out/"beta_d_noAnno.tsv").splitlines()
+        self.assertEqual(len(rows[0].split("\t")),38)
+        self.assertEqual(rows[1].split("\t")[-1],"NA")
+        self.run_batch(2,2,pages=[(1,""), (2,'editTarget$ = "x"'), (3,"movePage = 1")],
+                       events=[("beta",1,"NA","3",3)])
+        self.run_batch(2,2,pages=[
+            (1,""), (2,""), (3,""), (4,""), (5,""), (6,"editCount = 11"),
+            (6,'assert hint$ <> ""\n        editCount = 2'), (7,'editName$[2] = "VAR"'),
+            (7,'assert hint$ <> ""\n        editName$[2] = "com"')],
+            events=[("beta",2,"NA","1",3)])
+        self.assertEqual(self.codes("beta"),["3","1"])
 
     def test_resume_skip_back_and_review(self):
         self.run_batch(2,2,events=[("beta",1,"NA","1",3)])
@@ -122,7 +180,7 @@ appendInfoLine: "visited=",step
         self.assertEqual(self.path("beta").stat().st_mtime_ns,before)
         self.assertEqual(self.codes("gamma"),["3","1","2","8"])
         self.assertIn("übersprungen: 3",self.run_batch())
-        self.run_batch(2,2,3,events=[("beta",3,"3","1",3)])
+        self.run_batch(2,3,3,events=[("beta",3,"3","1",3)])
         self.assertEqual(self.codes("beta"),["1","2","1","8"])
         self.assertTrue(Path(str(self.path("beta"))+".bak1").exists())
         self.assertEqual(self.codes("alpha"),["1"]*4)

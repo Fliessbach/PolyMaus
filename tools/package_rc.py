@@ -5,28 +5,15 @@ import sys
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "PolyMaus_1.2-RC1"
+NAME = "PolyMaus_1.2-RC2"
 MARKER = "# Shared workflow."
-PRESET = """# PolyMaus 1.2 RC1 | MPL-2.0
+PRESET = """# PolyMaus 1.2 RC2 | MPL-2.0
 # Intervokalisches /d/ | README_DE.txt | README_EN.txt
-form PolyMaus 1.2 RC1
-    comment Erste Datei 0 zeigt nur die nummerierte Liste im Info-Fenster.
-    integer Erste_Datei 1
-    comment Letzte Datei 0 reicht bis zum Ende der Liste.
-    integer Letzte_Datei 0
-    comment Starttreffer 0 setzt jede Datei fort und überspringt fertige Dateien.
-    comment Für Korrekturen eine einzelne Datei und eine Treffernummer wählen.
-    integer Starttreffer 0
-endform
-
 wav_folder$ = "Interview"
 grid_folder$ = wav_folder$
 results_folder$ = wav_folder$ + "/Ergebnisse"
 if not folderExists(wav_folder$)
     createFolder: wav_folder$
-endif
-if erste_Datei <> 0 and not folderExists(results_folder$)
-    createFolder: results_folder$
 endif
 wordtier = 1
 phontier = 2
@@ -43,9 +30,9 @@ polytoniaBool = 1
 mode = 1
 fields$ = "var, com"
 checkMausTiers = 1
-first_file = erste_Datei
-last_file = letzte_Datei
-start_match = starttreffer
+first_file = -1
+last_file = 0
+start_match = 0
 """
 
 # Only translate whole string literals. Never replace Praat commands, column
@@ -55,7 +42,64 @@ DE = {
     "Specify both context sets or turn off context filtering.": "Bitte beide Kontextmengen angeben.",
     "Check the WAV, grid and results folders. All three must exist.": "Bitte Eingabe- und Ergebnisordner prüfen.",
     "Start match must be zero or a positive index.": "Bitte 0 oder eine positive Treffernummer eingeben.",
-    "No .wav files found in ": "Keine WAV-Datei gefunden in ",
+    "No WAV files. Put each .wav, .TextGrid and _polytonia.TextGrid in ": "Keine WAV-Datei. Bitte .wav, .TextGrid und _polytonia.TextGrid zusammen ablegen in ",
+    "  [incomplete]": "  [unvollständig]",
+    "The last file must follow or equal the first.": "„Bis“ darf in der Liste nicht vor „Von“ stehen.",
+    "No saved matches. Choose Start to annotate this file.": "Noch keine Treffer gespeichert. Zum Annotieren „Starten“ wählen.",
+    "There are no saved matches to review.": "Noch keine Treffer gespeichert.",
+    "PolyMaus  |  Select recordings": "PolyMaus  |  Aufnahmen auswählen",
+    "Recording: ": "Aufnahme: ",
+    "Both files are included. For one recording, select the same name twice.": "Von und Bis zählen mit. Für eine Aufnahme zweimal denselben Namen wählen.",
+    "First recording": "Von",
+    "Last recording": "Bis",
+    "Start resumes at the first unsaved match and skips completed files.": "Starten öffnet den ersten offenen Treffer. Fertige Dateien werden übersprungen.",
+    "Review lets you select a saved match by word and context.": "Korrigieren zeigt gespeicherte Treffer mit Wort und Kontext.",
+    "Review opens saved matches for the first selected file only.": "Korrigieren zeigt die gespeicherten Treffer der Datei unter „Von“.",
+    "Cancel": "Abbrechen",
+    "Review...": "Korrigieren …",
+    "Start": "Starten",
+    "PolyMaus  |  Review": "PolyMaus  |  Treffer korrigieren",
+    "The word is in brackets. Pos. indicates the position within the word.": "Das Zielwort steht in Klammern. Pos. ist die Stelle im Wort.",
+    "Options...": "Optionen …",
+    "   ·   Automatic": "   ·   Automatisch",
+    "Tier numbers start at 1.": "Die Ebenennummern beginnen bei 1.",
+    "Use unique field names without commas or tabs.": "Feldnamen nur einmal und ohne Komma oder Tabulator verwenden.",
+    "PolyMaus  |  Search tier": "PolyMaus  |  Suchebene",
+    "Search the written word (ORT) or its phoneme label (KAN).": "Im geschriebenen Wort (ORT) oder in der Lautfolge (KAN) suchen.",
+    "Tier": "Ebene",
+    "Phonemes (KAN)": "Phoneme (KAN)",
+    "Graphemes (ORT)": "Grapheme (ORT)",
+    "Tier numbers in the MAUS TextGrid, counted from the top.": "Ebenen im MAUS-TextGrid von oben zählen. Die erste Ebene ist 1.",
+    "Speaker": "Sprecher",
+    "PolyMaus  |  Target": "PolyMaus  |  Suchzeichen",
+    "Enter one phoneme symbol from the KAN label.": "Ein einzelnes Lautzeichen aus der KAN-Ebene eingeben.",
+    "Enter one written character. The search is case-sensitive.": "Ein Schriftzeichen eingeben. Groß- und Kleinschreibung beachten.",
+    "Restrict the context": "Nach Kontext filtern",
+    "All occurrences": "Alle Vorkommen",
+    "PolyMaus  |  Context": "PolyMaus  |  Kontext",
+    "Which characters may immediately precede or follow the target?": "Welche Zeichen dürfen direkt vor oder nach dem Suchzeichen stehen?",
+    "Enter each set without spaces. Include accented letters explicitly.": "Ohne Leerzeichen eingeben. Akzentbuchstaben bei Bedarf ergänzen.",
+    "Before": "Davor",
+    "After": "Danach",
+    "Merging requires a matching _polytonia.TextGrid for each WAV.": "Zum Einbinden wird für jede WAV-Datei ein _polytonia.TextGrid benötigt.",
+    "Merge": "Einbinden",
+    "Do not merge": "Ohne Polytonia",
+    "Manual mode opens each match in the TextGrid editor.": "Manuell öffnet jeden Treffer im TextGrid-Editor.",
+    "Automatic mode exports measurements without manual coding.": "Automatisch exportiert die Messwerte ohne manuelle Kodierung.",
+    "Manual": "Manuell",
+    "Automatic": "Automatisch",
+    "PolyMaus  |  Annotation fields": "PolyMaus  |  Annotationsfelder",
+    "How many fields per match? Choose 0 to 10.": "Wie viele Felder pro Treffer? Möglich sind 0 bis 10.",
+    "For var and com, keep 2.": "Für var und com die 2 beibehalten.",
+    "Count": "Anzahl",
+    "Choose a number from 0 to 10.": "Bitte eine Zahl von 0 bis 10 wählen.",
+    "Enter a name for every field.": "Bitte für jedes Feld einen Namen eingeben.",
+    "Enter one column name per field.": "Pro Feld einen Spaltennamen eingeben.",
+    "Keep the original names and order when resuming.": "Zum Fortsetzen die bisherigen Namen und die Reihenfolge beibehalten.",
+    "Field_": "Feld_",
+    "Apply": "Übernehmen",
+    "Match": "Treffer",
+    "Open": "Öffnen",
     "WAV files in ": "WAV-Dateien in ",
     "Select a file range within 1 to ": "Bitte einen Bereich wählen von 1 bis ",
     "To review a match, select one file in manual mode. For a range use start match 0.": "Für Korrekturen nur eine Datei wählen. Für mehrere Dateien Starttreffer 0 verwenden.",
@@ -100,9 +144,9 @@ DE = {
     "Non-contiguous save.": "Lücke in den Treffern.",
     "Saved match. Save replaces this row. Back keeps your draft.": "Schon gespeichert. Weiter ersetzt die bisherige Zeile.",
     "New match. Back keeps your draft. Stop discards unsaved edits.": "Neuer Treffer. Stopp verwirft alle ungespeicherten Eingaben.",
-    "Save and next saves this row. Back keeps drafts until you exit.": "Weiter speichert. Zurück merkt sich Eingaben bis zum Beenden.",
-    "Stop": "Stopp", "Back": "Zurück", "Save and stop": "Speichern + Ende",
-    "Save and next": "Weiter", "Finish file": "Fertig",
+    "Next saves. Pause saves and ends the session. Back keeps drafts.": "Weiter speichert. Pause speichert und beendet die Sitzung.",
+    "Stop": "Stopp", "Back": "Zurück",
+    "Next": "Weiter", "Finish file": "Fertig",
     "All ": "Alle ",
     " matches saved. Back reopens the last match.": " Treffer gespeichert. Zurück öffnet den letzten Treffer.",
     "Finish file continues to the next selected recording.": "Fertig setzt die Bearbeitung mit der nächsten ausgewählten Datei fort.",

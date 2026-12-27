@@ -2,17 +2,21 @@
 
 PolyMaus finds a character in aligned words, measures pitch and context, and optionally lets an annotator code each occurrence in Praat. A word with two qualifying occurrences produces two separate matches. The script runs locally. No Python installation is needed for annotation.
 
-**Version 1.2 RC1** adds Back, editing of saved rows and independent resumption across recordings. Use a copy of your material for evaluation. See [testing and release notes](TESTING.md) for what has been verified. The interview preset has plain-text instructions in [German](docs/README_DE.txt) and [English](docs/README_EN.txt).
+**Version 1.2 RC2** restores guided setup under **Options**. Choose recordings by filename and review saved matches by word, context and position. The German interview preset opens the picker directly. Use a copy of your material for evaluation. See [testing and release notes](TESTING.md) for what has been verified. The interview preset has plain-text instructions in [German](docs/README_DE.txt) and [English](docs/README_EN.txt).
 
 ## Run a recording
 
-1. Open `PolyMaus.praat` with **Praat → Open Praat script**. Choose **Run → Run** in the script window. Use a recent Praat version. Batch tests used Praat 7.0.03.
+1. Open `PolyMaus.praat` with **Praat → Open Praat script**. Choose **Run → Run** in the script window. Batch tests used Praat 6.4.33 and 7.0.03 on Windows.
 2. Enter the WAV, TextGrid and results folders. All three must exist. Use absolute paths. A trailing slash is optional. Give each annotation project its own results folder.
 3. Check the tier numbers against your grid. Select **Graphemes** for spelling or **Phonemes** for the phonological label with spaces removed. Enter one target character. The search is case-sensitive.
 4. Choose **Manual** and enter comma-separated field names, for example `var, notes`. The order becomes the column order. For the intervocalic /d/ analysis keep the field named `var`. **Automatic** extracts measurements without opening the editor or appending custom fields.
-5. To see the numbered WAV list and any missing grids, set **First file** to 0. Run again to process a selection. The defaults 1, 0, 0 process all recordings in filename order. File numbers start at 1 and refer to the current list. **Last file** is inclusive and 0 means through the end. For example, 2, 4, 0 selects recordings 2 through 4. Set both file numbers to the same value to select a single recording.
+5. Leave **First file** at −1 and click **OK**. In the picker, choose recordings by name. Both endpoints are included. Pick the same name twice for a single recording. With just one WAV, the picker shows its name directly. **Start** resumes each recording at its first open match and skips verified complete files. **Review** lists saved matches from the first selected recording, including completed recordings.
 
-The script checks that the selected WAV files have matching grids before it writes results. In manual mode, **Start match** 0 resumes each file independently and skips verified complete files. A positive match number requires a single recording. For example, 2, 2, 12 opens match 12 of recording 2 even if that file was complete. A missing grid outside the selected range does not block the run.
+**Options** guides you through tier selection, target, optional context, Polytonia and annotation. In manual mode choose up to ten fields and name them. **Back** revisits a step. **Cancel** discards pending changes. After setup, check the selection and click **Start**. Changes apply only to this run. Keep settings consistent when resuming.
+
+The picker marks incomplete sets. The script checks all selected recordings for missing grids before writing results. A missing grid outside the selection does not block the run.
+
+For scripted runs, the three numeric inputs remain available. **First file** 0 lists files in the Info window. Positive values select recordings by number in WAV filename order, starting at 1. **Last file** 0 includes the rest of the list. **Start match** 0 resumes. For example, `2, 4, 0` processes files 2 through 4 and `2, 2, 12` opens match 12 of file 2 in manual mode. The interactive picker ignores the last two numeric inputs.
 
 Praat computes all matches for one recording before opening its first editor. In a long recording there can be a short wait. Check the Info window for progress.
 
@@ -34,20 +38,20 @@ The editor highlights the word with up to 100 ms of surrounding audio on either 
 
 | Button | Effect |
 |---|---|
-| **Save and next** or Enter | Saves this row and advances. An edited row replaces the previous entry at the same match index. |
+| **Next** or Enter | Saves this row and advances. An edited row replaces the previous entry at the same match index. |
 | **Back** | Returns to the preceding qualifying match, including another occurrence in the same word. Keeps the current draft in memory. At the first match you stay there. |
-| **Save and stop** | Saves this row and ends the session. |
+| **Pause** | Saves this row and ends the session. |
 | **Stop** or close the annotation dialog | Ends the session without saving pending drafts. Earlier saves remain on disk. |
 | **Finish file** | Accepts the completed recording and continues. Back from this final dialog reopens the last match. |
 
-**Example.** You are coding match 12 and notice a mistake in match 11. Press Back, correct 11 and press Save and next. Your draft for 12 reappears. Save 12 before stopping. Back stays within one recording. To revisit an earlier recording, run that file again.
+**Example.** You are coding match 12 and notice a mistake in match 11. Press Back, correct 11 and press Next. Your draft for 12 reappears. Save 12 before stopping. Back stays within one recording. To revisit an earlier recording, run that file again.
 
 ## Results and recovery
 
 For a filtered, manually annotated search for `d`, use `sample_d_ctx_anno.tsv`. A `.txt` mirror is saved alongside it. Both files are tab-separated. Supply **one TSV** to downstream tools. Keep the pair together for resumption. The automatic suffix is `_noAnno`. Unfiltered filenames omit `_ctx`. Merged grids are written to the results folder only if absent. Each run uses a fresh merge in memory.
 
 - Every confirmed match is saved. The first correction in each session creates a numbered pre-edit copy such as `.tsv.bak1`. A backup represents the file before that correction and can lack later rows.
-- To resume, use the same inputs, settings, field names and field order. The script verifies the header and the 38 extracted values of every existing row before skipping a completed file. This includes recalculating pitch, which can take time. Manual start indices cannot skip unsaved rows.
+- To resume, use the same Praat version, inputs, settings, field names and field order. The script verifies the header and the 38 extracted values of every existing row before skipping a completed file. This includes recalculating pitch, which can take time. Manual start indices cannot skip unsaved rows.
 - If the pair differs, a file is missing, or a row is incomplete, keep both copies. Inspect the last complete rows and any numbered backups. Restore matching copies of the verified table to both names in a separate folder. Retain the originals until you have checked the result. Two writes cannot be atomic as a pair.
 - Use one annotator per output pair. Close spreadsheets before resuming. Never edit the TSV externally during a running session. To start over, change the output folder. Automatic mode refuses an existing output pair.
 - Earlier CSV files are left untouched. Reuse an older pair only on a copy, with matching columns and extraction settings. Existing Praat encoding preferences apply. Use Unicode for IPA and accented text.

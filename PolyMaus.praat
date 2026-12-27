@@ -1,4 +1,4 @@
-# PolyMaus 1.2 RC1 | Jan Fliessbach | MPL-2.0
+# PolyMaus 1.2 RC2 | Jan Fliessbach | MPL-2.0
 # Open this script in Praat, then choose Run. See README.md for examples.
 # Enter existing folders. Both slash styles work on Windows.
 form PolyMaus
@@ -21,7 +21,8 @@ form PolyMaus
         button Manual
         button Automatic
     sentence Fields var, notes
-    integer First_file_(0_for_list) 1
+    comment First file -1 opens the file picker. Use 0 for the list or 1 to start at file 1.
+    integer First_file -1
     integer Last_file_(0_for_all) 0
     integer Start_match_(0_to_resume) 0
 endform
@@ -44,7 +45,7 @@ endif
 if filterContext and (before$ = "" or after$ = "")
     exitScript: "Specify both context sets or turn off context filtering."
 endif
-if not folderExists(wav_folder$) or not folderExists(grid_folder$) or (first_file <> 0 and not folderExists(results_folder$))
+if not folderExists(wav_folder$) or not folderExists(grid_folder$) or (first_file > 0 and not folderExists(results_folder$))
     exitScript: "Check the WAV, grid and results folders. All three must exist."
 endif
 if start_match < 0
@@ -52,7 +53,21 @@ if start_match < 0
 endif
 wavList$# = fileNames$# (wav_folder$ + "/*.wav")
 if size(wavList$#) = 0
-    exitScript: "No .wav files found in ", wav_folder$
+    exitScript: "No WAV files. Put each .wav, .TextGrid and _polytonia.TextGrid in ", wav_folder$
+endif
+review = 0
+if first_file = -1
+    @chooseRecordings
+    if choiceAction = 1
+        goto done
+    endif
+    if not folderExists(results_folder$)
+        if checkMausTiers
+            createFolder: results_folder$
+        else
+            exitScript: "Check the WAV, grid and results folders. All three must exist."
+        endif
+    endif
 endif
 if first_file = 0
     writeInfoLine: "WAV files in ", wav_folder$
@@ -92,7 +107,8 @@ if mode = 1 and fields$ <> ""
         if name$ = "" or index(name$, tab$) or index(name$, newline$)
             exitScript: "Invalid annotation field ", field, "."
         endif
-        if index(tab$ + lowerCase$(header$) + tab$, tab$ + lowerCase$(name$) + tab$)
+        # Praat 6.4.33 supports Unicode lowercasing via regex replacement.
+        if index(tab$ + replace_regex$(header$, ".", "\L&", 0) + tab$, tab$ + replace_regex$(name$, ".", "\L&", 0) + tab$)
             exitScript: "Duplicate or reserved field name: ", name$
         endif
         labels$#[field] = name$
@@ -207,6 +223,14 @@ for iFile from first_file to last_file
         @reject: "Output was changed outside this session."
     endif
     @loadResults
+    if review
+        @chooseMatch
+        if reviewAction = 1
+            removeObject: gridId, pitchId, soundId
+            goto done
+        endif
+        start_match = chosenMatch
+    endif
     if mode = 2
         for cursor to total
             @saveMatch
@@ -386,6 +410,7 @@ procedure collectMatches
                         @reject: "A grid label contains a tab or line break."
                     endif
                     onset[matchIndex] = begin_wordphon
+                    matchPosition[matchIndex] = iIndexTarget
                     offset[matchIndex] = end_wordphon
                     context$[matchIndex] = previousWordOrtho$ + "    [ " + word_label$ + " ]    " + subsequentWordOrtho$
                     location$[matchIndex] = labelToSearch$ + "   |   " + target$ + " at position " + string$(iIndexTarget) + "   |   occurrence " + string$(targetIndexInWord) + "   |   interval " + string$(interval_wordphon)
@@ -465,6 +490,9 @@ procedure loadResults
                 @reject: "Extra column at match " + string$(m)
             endif
         endfor
+    endif
+    if review and saved = 0
+        @reject: "There are no saved matches to review."
     endif
     if mode = 1 and start_match > min(total, saved + 1)
         @reject: "Start match would skip unsaved rows. Use 0 to resume."
@@ -584,6 +612,348 @@ procedure saveMatch
     endif
 endproc
 
+# Both menus use the same file list as extraction. Never parse a file name
+# from a displayed label. Choose a saved match only after validating its row.
+procedure chooseRecordings
+    nFiles = size(wavList$#)
+    fromFile = 1
+    toFile = nFiles
+    warning$ = ""
+    repeat
+        for iFile to nFiles
+            @recordingPaths
+            menuLabel$[iFile] = string$(iFile) + "   " + fileName$
+            if missing$ <> ""
+                menuLabel$[iFile] = menuLabel$[iFile] + "  [incomplete]"
+            endif
+        endfor
+        @fileMenu
+        if choiceAction = 1
+            goto selectionDone
+        endif
+        if choiceAction = 2
+            @settings
+            warning$ = ""
+            goto redisplay
+        endif
+        review = mode = 1 and choiceAction = 3
+        first_file = fromFile
+        last_file = toFile
+        start_match = 0
+        warning$ = ""
+        if review
+            last_file = first_file
+        endif
+        if first_file > last_file
+            warning$ = "The last file must follow or equal the first."
+        else
+            for iFile from first_file to last_file
+                @recordingPaths
+                if warning$ = ""
+                    if missing$ <> ""
+                        warning$ = missing$
+                    elsif review and not fileReadable(path$)
+                        warning$ = "No saved matches. Choose Start to annotate this file."
+                    endif
+                endif
+            endfor
+        endif
+        label redisplay
+    until warning$ = "" and choiceAction <> 2
+    label selectionDone
+endproc
+
+procedure fileMenu
+    current$ = "ORT"
+    if searchTier = 1
+        current$ = "KAN"
+    endif
+    current$ = current$ + "   ·   " + target$
+    if filterContext
+        current$ = current$ + "   ·   " + precedingTargetSet$ + " _ " + followingTargetSet$
+    endif
+    if polytoniaBool
+        current$ = current$ + "   ·   Polytonia"
+    endif
+    if mode = 1
+        current$ = current$ + "   ·   " + fields$
+    else
+        current$ = current$ + "   ·   Automatic"
+    endif
+    beginPause: "PolyMaus  |  Select recordings"
+        comment: current$
+        if nFiles = 1
+            comment: "Recording: " + wavList$#[1]
+        else
+            comment: "Both files are included. For one recording, select the same name twice."
+            optionMenu: "First recording", fromFile
+            for idx to nFiles
+                option: menuLabel$[idx]
+            endfor
+            optionMenu: "Last recording", toFile
+            for idx to nFiles
+                option: menuLabel$[idx]
+            endfor
+        endif
+        if mode = 1
+            comment: "Start resumes at the first unsaved match and skips completed files."
+            if nFiles = 1
+                comment: "Review lets you select a saved match by word and context."
+            else
+                comment: "Review opens saved matches for the first selected file only."
+            endif
+        endif
+        if warning$ <> ""
+            comment: warning$
+        endif
+    if mode = 1
+        choiceAction = endPause ("Cancel", "Options...", "Review...", "Start", 4, 1)
+    else
+        choiceAction = endPause ("Cancel", "Options...", "Start", 3, 1)
+    endif
+    if choiceAction <> 1 and nFiles > 1
+        if checkMausTiers
+            fromFile = von
+            toFile = bis
+        else
+            fromFile = first_recording
+            toFile = last_recording
+        endif
+    endif
+endproc
+
+procedure chooseMatch
+    for k to saved
+        matchLabel$[k] = string$(k) + "   " + replace_regex$(context$[k], " +", " ", 0) + "   ·   Pos. " + string$(matchPosition[k])
+    endfor
+    @matchMenu
+endproc
+
+procedure matchMenu
+    beginPause: "PolyMaus  |  Review"
+        comment: fileName$
+        comment: "The word is in brackets. Pos. indicates the position within the word."
+        optionMenu: "Match", saved
+        for idx to saved
+            option: matchLabel$[idx]
+        endfor
+    reviewAction = endPause ("Cancel", "Open", 2, 1)
+    if reviewAction <> 1
+        if checkMausTiers
+            chosenMatch = treffer
+        else
+            chosenMatch = match
+        endif
+    endif
+endproc
+
+# Guided setup follows the original sequence. Keep edits local until Apply.
+procedure settings
+    editOrt = wordtier
+    editKan = phontier
+    editSpk = speakertier
+    editTrn = chunktier
+    editSearch = searchTier
+    editTarget$ = target$
+    editFilter = filterContext
+    editBefore$ = precedingTargetSet$
+    editAfter$ = followingTargetSet$
+    editPoly = polytoniaBool
+    editMode = mode
+    editCount = 0
+    for j to 10
+        editName$[j] = "annotation" + string$(j)
+    endfor
+    if fields$ <> ""
+        names$# = splitBy$# (fields$, ",")
+        editCount = min(10, size(names$#))
+        for j to editCount
+            editName$[j] = replace_regex$(names$#[j], "^ +| +$", "", 0)
+        endfor
+    endif
+    page = 1
+    hint$ = ""
+    repeat
+        @settingsPage
+        if movePage = 1
+            goto settingsDone
+        endif
+        hint$ = ""
+        if movePage = 2
+            page = page - 1
+            if page = 3 and not editFilter
+                page = 2
+            endif
+        else
+            if page = 1 and min(editOrt,editKan,editSpk,editTrn) < 1
+                hint$ = "Tier numbers start at 1."
+            elsif page = 2 and (length(editTarget$) <> 1 or index("/\:*?""<>|", editTarget$) or index_regex(editTarget$, "\s"))
+                hint$ = "Choose one character suitable for use in a filename."
+            elsif page = 3 and (editBefore$ = "" or editAfter$ = "")
+                hint$ = "Specify both context sets or turn off context filtering."
+            elsif page = 6 and (editCount < 0 or editCount > 10)
+                hint$ = "Choose a number from 0 to 10."
+            elsif page = 7
+                editFields$ = ""
+                seenNames$ = tab$
+                for j to editCount
+                    entry$ = replace_regex$(editName$[j], "^ +| +$", "", 0)
+                    if entry$ = ""
+                        hint$ = "Enter a name for every field."
+                    else
+                        folded$ = replace_regex$(entry$, ".", "\L&", 0)
+                        if index(entry$, ",") or index(entry$, tab$) or index(seenNames$,tab$ + folded$ + tab$)
+                            hint$ = "Use unique field names without commas or tabs."
+                        endif
+                        seenNames$ = seenNames$ + folded$ + tab$
+                        if editFields$ <> ""
+                            editFields$ = editFields$ + ", "
+                        endif
+                        editFields$ = editFields$ + entry$
+                    endif
+                endfor
+            endif
+            if hint$ = ""
+                page = page + 1
+                if page = 3 and not editFilter
+                    page = 4
+                endif
+                if page = 6 and editMode = 2
+                    page = 8
+                elsif page = 7 and editCount = 0
+                    editFields$ = ""
+                    page = 8
+                endif
+            endif
+        endif
+    until page < 1 or page > 7
+    if page > 7
+        wordtier = editOrt
+        phontier = editKan
+        speakertier = editSpk
+        chunktier = editTrn
+        searchTier = editSearch
+        target$ = editTarget$
+        filterContext = editFilter
+        precedingTargetSet$ = editBefore$
+        followingTargetSet$ = editAfter$
+        polytoniaBool = editPoly
+        mode = editMode
+        if mode = 1
+            fields$ = editFields$
+        endif
+    endif
+    label settingsDone
+endproc
+
+procedure settingsPage
+    if page = 1
+        beginPause: "PolyMaus  |  Search tier"
+            comment: "Search the written word (ORT) or its phoneme label (KAN)."
+            optionMenu: "Tier", editSearch
+            option: "Phonemes (KAN)"
+            option: "Graphemes (ORT)"
+            comment: "Tier numbers in the MAUS TextGrid, counted from the top."
+            integer: "Ort", editOrt
+            integer: "Kan", editKan
+            integer: "Speaker", editSpk
+            integer: "Trn", editTrn
+    elsif page = 2
+        beginPause: "PolyMaus  |  Target"
+            if editSearch = 1
+                comment: "Enter one phoneme symbol from the KAN label."
+            else
+                comment: "Enter one written character. The search is case-sensitive."
+            endif
+            sentence: "Symbol", editTarget$
+            optionMenu: "Filter", 2 - editFilter
+            option: "Restrict the context"
+            option: "All occurrences"
+    elsif page = 3
+        beginPause: "PolyMaus  |  Context"
+            comment: "Which characters may immediately precede or follow the target?"
+            comment: "Enter each set without spaces. Include accented letters explicitly."
+            sentence: "Before", editBefore$
+            sentence: "After", editAfter$
+    elsif page = 4
+        beginPause: "PolyMaus  |  Polytonia"
+            comment: "Merging requires a matching _polytonia.TextGrid for each WAV."
+            optionMenu: "Polytonia", 2 - editPoly
+            option: "Merge"
+            option: "Do not merge"
+    elsif page = 5
+        beginPause: "PolyMaus  |  Annotation"
+            comment: "Manual mode opens each match in the TextGrid editor."
+            comment: "Automatic mode exports measurements without manual coding."
+            optionMenu: "Annotation", editMode
+            option: "Manual"
+            option: "Automatic"
+    elsif page = 6
+        beginPause: "PolyMaus  |  Annotation fields"
+            comment: "How many fields per match? Choose 0 to 10."
+            comment: "For var and com, keep 2."
+            integer: "Count", editCount
+    else
+        beginPause: "PolyMaus  |  Annotation fields"
+            comment: "Enter one column name per field."
+            comment: "Keep the original names and order when resuming."
+            for j to editCount
+                sentence: "Field_" + string$(j), editName$[j]
+            endfor
+    endif
+    if hint$ <> ""
+        comment: hint$
+    endif
+    if page = 7
+        movePage = endPause ("Cancel", "Back", "Apply", 3, 1)
+    else
+        movePage = endPause ("Cancel", "Back", "Next", 3, 1)
+    endif
+    if movePage <> 1
+        if page = 1
+            editOrt = ort
+            editKan = kan
+            editTrn = trn
+            if checkMausTiers
+                editSearch = ebene
+                editSpk = sprecher
+            else
+                editSearch = tier
+                editSpk = speaker
+            endif
+        elsif page = 2
+            editFilter = 2 - filter
+            editTarget$ = symbol$
+        elsif page = 3
+            if checkMausTiers
+                editBefore$ = davor$
+                editAfter$ = danach$
+            else
+                editBefore$ = before$
+                editAfter$ = after$
+            endif
+        elsif page = 4
+            editPoly = 2 - polytonia
+        elsif page = 5
+            editMode = annotation
+        elsif page = 6
+            if checkMausTiers
+                editCount = anzahl
+            else
+                editCount = count
+            endif
+        else
+            for j to editCount
+                if checkMausTiers
+                    editName$[j] = feld_'j'$
+                else
+                    editName$[j] = field_'j'$
+                endif
+            endfor
+        endif
+    endif
+endproc
+
 # Keep the interactive commands separate so batch tests can drive the same state machine.
 procedure matchDialog
     selectObject: soundId, gridId
@@ -609,14 +979,14 @@ procedure matchDialog
             if fields$ = "var, com"
                 sentence: "Var", draft$[cursor,1]
                 sentence: "Com", draft$[cursor,2]
-                comment: "Save and next saves this row. Back keeps drafts until you exit."
             else
                 for field to nFields
                     comment: labels$#[field]
                     sentence: "Value_" + string$(field), draft$[cursor,field]
                 endfor
             endif
-        action = endPause ("Stop", "Back", "Save and stop", "Save and next", 4, 1)
+            comment: "Next saves. Pause saves and ends the session. Back keeps drafts."
+        action = endPause ("Stop", "Back", "Pause", "Next", 4, 1)
         Close
     endeditor
     if action <> 1

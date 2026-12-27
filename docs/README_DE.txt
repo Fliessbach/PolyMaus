@@ -1,12 +1,13 @@
-PolyMaus 1.2 RC1
+PolyMaus 1.2 RC2
 Annotation von intervokalischem /d/ in Praat
 =============================================
 
 Voraussetzungen
 ---------------
 
-Praat (getestet mit Version 7.0.03). Für jede Aufnahme werden eine
-WAV-Datei und zwei TextGrids benötigt. Keine weitere Installation nötig.
+Praat (getestet unter Windows mit 6.4.33 und 7.0.03). Für jede Aufnahme
+werden eine WAV-Datei und zwei TextGrids benötigt. Keine weitere
+Installation nötig.
 
 
 Start
@@ -28,33 +29,40 @@ Start
 3. In Praat über "Praat > Open Praat script..." die Datei
    PolyMaus.praat öffnen. Im Skriptfenster "Run > Run" wählen.
 
-4. Für alle Aufnahmen die Vorgaben 1 / 0 / 0 mit OK bestätigen.
-   Die Bearbeitung beginnt bei der ersten offenen Fundstelle.
+4. Für alle Aufnahmen auf "Starten" klicken. Bei nur einer Aufnahme
+   steht der Dateiname direkt im Fenster.
 
 
-Dateiauswahl
-------------
+Aufnahmen auswählen
+-------------------
 
-Die drei Eingabefelder haben folgende Reihenfolge.
+Bei mehreren Aufnahmen zeigen "Von" und "Bis" die nummerierten
+WAV-Dateinamen aus dem Ordner Interview. Beide Grenzen zählen mit.
 
-Erste Datei    Nummer der ersten WAV-Datei. 0 zeigt nur die Dateiliste.
-Letzte Datei   Letzte WAV-Datei im Bereich. 0 bedeutet bis zum Listenende.
-Starttreffer   0 zum Fortsetzen. Für eine Korrektur die Treffernummer
-               einer einzelnen Datei eingeben.
+Alle Aufnahmen      Die Vorauswahl beibehalten.
+Eine Aufnahme       Unter "Von" und "Bis" denselben Namen auswählen.
+Mehrere Aufnahmen   Den ersten und den letzten Namen auswählen.
 
-Erste Datei    Letzte Datei    Starttreffer    Funktion
-     0               0               0         Liste im Info-Fenster
-     1               0               0         Alle Dateien
-     2               2               0         Nur Datei 2
-     2               4               0         Dateien 2 bis 4
-     2               2              12         Treffer 12 in Datei 2
+"[unvollständig]" kennzeichnet Aufnahmen mit fehlenden TextGrids.
+"Starten" zeigt an, welche Datei fehlt. Einen anderen Bereich wählen
+oder die Dateien ergänzen und das Skript neu starten. Vor der Prüfung
+des gesamten Bereichs werden keine Ergebnisse geschrieben.
 
-Nach der Listenanzeige das Skript für die Auswahl erneut starten.
-Die Nummerierung beginnt bei 1 und richtet sich nach den WAV-Dateinamen.
-Nach Änderungen im Ordner die Liste erneut prüfen. Fehlende TextGrids
-sind mit „Fehlt“ gekennzeichnet. Bei einer unvollständigen Aufnahme im
-gewählten Bereich stoppt das Skript vor dem Schreiben von Ergebnissen.
-Die Dateien ergänzen oder einen anderen Bereich wählen.
+
+Optionen
+--------
+
+Die Vorgaben für intervokalisches /d/ sind bereits eingestellt.
+"Optionen" führt durch Suchebene, Suchzeichen, Kontext, Polytonia
+und Annotation. Ohne Kontextfilter entfällt die Abfrage der Zeichen
+davor und danach. Nur bei manueller Annotation werden Anzahl und
+Namen der Zusatzspalten abgefragt.
+
+"Zurück" geht einen Schritt zurück. "Abbrechen" verwirft Änderungen
+an den Optionen. Nach dem letzten Schritt erscheint die Dateiauswahl
+mit den gewählten Einstellungen. Erst "Starten" beginnt die Arbeit.
+Beim nächsten Skriptstart gelten wieder die Projektvorgaben.
+Zum Fortsetzen dieselben Einstellungen und Spaltennamen verwenden.
 
 
 Annotation
@@ -70,7 +78,7 @@ Com                Kommentar, bei fehlendem Kommentar NA
 Weiter / Enter     Eingaben speichern und zum nächsten Treffer gehen.
 Zurück             Vorherigen Treffer derselben Aufnahme öffnen.
                    Der Entwurf bleibt in dieser Aufnahme erhalten.
-Speichern + Ende   Treffer speichern und die gesamte Sitzung beenden.
+Pause              Treffer speichern und die gesamte Sitzung beenden.
 Stopp              Gesamte Sitzung beenden. Ungespeicherte Eingaben
                    verfallen.
 
@@ -84,15 +92,21 @@ Fortsetzen und Korrigieren
 --------------------------
 
 Der Bearbeitungsstand wird für jede Aufnahme getrennt gespeichert.
-Starttreffer 0 öffnet in jeder gewählten Aufnahme den ersten noch
+"Starten" öffnet in jeder gewählten Aufnahme den ersten noch
 nicht gespeicherten Treffer. Vollständig gespeicherte Aufnahmen werden
 nach der Prüfung übersprungen. Die Prüfung umfasst die Berechnung der
-Tonhöhe und den Vergleich der gespeicherten Zeilen. Das kann bei langen
-Aufnahmen dauern. Der Fortschritt erscheint im Info-Fenster.
+Tonhöhe und den Vergleich der gespeicherten Zeilen. Dafür dieselbe
+Praat-Version wie beim ersten Durchgang verwenden. Die Prüfung kann
+bei langen Aufnahmen dauern. Der Fortschritt erscheint im Info-Fenster.
 
-Für eine Korrektur dieselbe Dateinummer als erste und letzte Datei
-angeben und die Nummer des gespeicherten Treffers eingeben. Das gilt
-auch für abgeschlossene Aufnahmen. Treffer lassen sich nicht auslassen.
+Zum Korrigieren die Aufnahme unter "Von" wählen und auf "Korrigieren"
+klicken. "Bis" spielt dabei keine Rolle. Bei einer einzigen Aufnahme
+genügt ein Klick auf "Korrigieren". Die Liste zeigt alle gespeicherten
+Treffer mit dem Zielwort in eckigen Klammern und den Nachbarwörtern.
+"Pos." bezeichnet die Zeichenposition im Wort. Den gewünschten Treffer
+auswählen und auf "Öffnen" klicken. Das geht auch bei abgeschlossenen
+Aufnahmen.
+
 Beim Speichern wird die betreffende Zeile ersetzt. Vor der ersten
 Korrektur jeder Sitzung wird eine Sicherung angelegt (.tsv.bak1 usw.).
 
