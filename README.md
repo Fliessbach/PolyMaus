@@ -4,6 +4,8 @@ PolyMaus finds a character in aligned words, measures pitch and context, and opt
 
 **Version 1.2 RC3** brings the search tier, target, context and Polytonia controls into the recording picker. Both builds use the same English interface. The interview preset opens the picker directly. Use a copy of your material for evaluation. See [testing and release notes](TESTING.md) for what has been verified. The interview preset has plain-text instructions in [German](docs/README_DE.txt) and [English](docs/README_EN.txt).
 
+For the interview package, see the [illustrated guide for beginners](docs/INSTRUCTIONS.odt). It opens in LibreOffice Writer. The steps below describe the general script.
+
 ## Run a recording
 
 1. Open `PolyMaus.praat` with **Praat → Open Praat script**. Choose **Run → Run** in the script window. Batch tests used Praat 6.4.33 and 7.0.03 on Windows.

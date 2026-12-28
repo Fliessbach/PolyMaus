@@ -23,7 +23,10 @@ class MultipleRecordings(unittest.TestCase):
         with ZipFile(pack) as z:
             self.assertIsNone(z.testzip())
             self.assertEqual(set(z.namelist()), {f"{NAME}/{f}" for f in (
-                "Interview/", "LICENSE.txt", "README_DE.txt", "README_EN.txt", "PolyMaus.praat")})
+                "Interview/", "LICENSE.txt", "README_DE.txt", "README_EN.txt",
+                "INSTRUCTIONS.odt", "PolyMaus.praat")})
+            self.assertEqual(z.read(f"{NAME}/INSTRUCTIONS.odt"),
+                             (HERE.parent / "docs" / "INSTRUCTIONS.odt").read_bytes())
             z.extractall(base)
         self.root = base/NAME
         self.rc = self.root/"PolyMaus.praat"

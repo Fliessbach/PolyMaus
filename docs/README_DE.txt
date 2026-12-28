@@ -2,6 +2,11 @@ PolyMaus 1.2 RC3
 Annotation von intervokalischem /d/ in Praat
 =============================================
 
+Die englische Anleitung INSTRUCTIONS.odt zeigt alle Schritte mit
+Bildschirmfotos. Die Seiten 1 bis 5 führen durch die erste Annotation.
+Die Datei lässt sich mit LibreOffice Writer öffnen.
+
+
 Voraussetzungen
 ---------------
 

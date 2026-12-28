@@ -40,6 +40,7 @@ def project_script():
 
 def build(path):
     files = {"PolyMaus.praat": project_script().encode(),
+             "INSTRUCTIONS.odt": (ROOT / "docs" / "INSTRUCTIONS.odt").read_bytes(),
              "LICENSE.txt": (ROOT / "LICENSE").read_bytes()}
     for lang in ("DE", "EN"):
         name = f"README_{lang}.txt"

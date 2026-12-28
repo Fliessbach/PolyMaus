@@ -2,6 +2,10 @@ PolyMaus 1.2 RC3
 Annotating intervocalic /d/ in Praat
 ====================================
 
+For a step-by-step guide with screenshots, open INSTRUCTIONS.odt in
+LibreOffice Writer. Pages 1 to 5 cover the first annotation session.
+
+
 Requirements
 ------------
 
