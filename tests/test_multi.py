@@ -103,7 +103,7 @@ appendInfoLine: "visited=",step
         if generic:
             self.out.mkdir(exist_ok=True)
             settings = [self.folder,self.folder,self.out,1,2,13,15,"Graphemes",
-                        "d",1,"aeiou","haeiou",1,"Manual","var, com",first,last,start]
+                        "d","aeiou","haeiou",1,"Manual","var, com",first,last,start]
         output = praat(script,*settings,error=error)
         if events is not None:
             self.assertIn(f"visited={len(events)}",output)
@@ -148,16 +148,42 @@ appendInfoLine: "visited=",step
 
     def test_search_fields(self):
         self.run_batch(search_edit='target$ = "dd"',error='one character')
-        self.run_batch(search_edit='precedingTargetSet$ = ""',error='both context')
+        self.run_batch(search_edit='before$ = "a e"',error='without spaces')
         self.assertFalse(self.out.exists())
-        self.run_batch(1,1,search_edit='precedingTargetSet$ = "e"\n    followingTargetSet$ = "o"',
+        self.run_batch(1,1,search_edit='before$ = "e"\n    after$ = "o"',
                        events=[("alpha",1,"NA","2",4)])
         rows = text(self.path("alpha")).splitlines()
         self.assertEqual(len(rows),2)
         self.assertEqual(rows[1].split("\t")[17:21],["2","3","e","o"])
         self.assertNotIn("Korrigieren",self.rc.read_text(encoding="utf-8"))
+        self.assertNotIn('optionMenu: "Context"',self.rc.read_text(encoding="utf-8"))
+        self.assertIn('empty for no restriction on that side',self.rc.read_text(encoding="utf-8"))
         self.assertEqual(self.rc.read_text(encoding="utf-8").split("# Shared workflow.")[1],
                          SCRIPT.read_text(encoding="utf-8").split("# Shared workflow.")[1])
+
+    def test_independent_contexts(self):
+        # "cada dedo nada" has four d's. The first d in dedo follows the a in cada.
+        cases = [
+            ("a","eo","_ctx",[("dedo","1")]),
+            ("a","","_before",[("cada","3"),("dedo","1"),("nada","3")]),
+            ("","eo","_after",[("dedo","1"),("dedo","3")]),
+            ("","","",[("cada","3"),("dedo","1"),("dedo","3"),("nada","3")]),
+        ]
+        for before,after,suffix,expected in cases:
+            with self.subTest(before=before,after=after):
+                settings = f'before$ = "{before}"\n    after$ = "{after}"'
+                self.run_batch(1,1,search_edit=settings,
+                               events=[("alpha",i,"NA","2",4) for i in range(1,len(expected)+1)])
+                path = self.out/f"alpha_d{suffix}_anno.tsv"
+                self.assertEqual(text(path),text(path.with_suffix(".txt")))
+                rows = [r.split("\t") for r in text(path).splitlines()[1:]]
+                self.assertEqual([(r[3],r[18]) for r in rows],expected)
+                for row in rows:
+                    self.assertEqual(row[19]=="NA",not before)
+                    self.assertEqual(row[20]=="NA",not after)
+                    crossed = before and row[3]=="dedo" and row[18]=="1"
+                    self.assertEqual(row[21],"preceding" if crossed else "no")
+                self.assertIn("skipped: alpha.wav",self.run_batch(1,1,search_edit=settings))
 
     def test_folder_options(self):
         extra = self.root/"additional"
@@ -174,7 +200,7 @@ appendInfoLine: "visited=",step
     def test_guided_settings(self):
         # Automatic export bypasses the names dialog even if a field count is present.
         self.run_batch(2,2,pages=[(1,"editMode = 2")],
-                       search_edit="filterContext = 0\n    polytoniaBool = 0")
+                       search_edit='before$ = ""\n    after$ = ""\n    polytoniaBool = 0')
         rows = text(self.out/"beta_d_noAnno.tsv").splitlines()
         self.assertEqual(len(rows[0].split("\t")),38)
         self.assertEqual(rows[1].split("\t")[-1],"NA")

@@ -57,12 +57,21 @@ The preset is ready to use. The first window shows the search settings.
 
 Search tier    Graphemes (ORT) for spelling or Phonemes (KAN) for sounds.
 Target         One character, case-sensitive. The default is d.
-Context        Match both sides, or choose Any to ignore both sets.
 Before         Allowed symbols immediately before the target, e.g. aeiou
 After          Allowed symbols immediately after it, e.g. haeiou
 
-Enter alternatives without spaces. Include accented letters explicitly.
-With Before = e and After = o, only the second d in dedo qualifies.
+Leave either field empty for no restriction on that side. Leave both
+empty to find all occurrences of the target. Enter alternatives without
+spaces and include accented letters explicitly.
+
+Before     After      Matches for target d
+empty      empty      Every d
+aeiou      empty      A vowel immediately before d
+empty      aeiou      A vowel immediately after d
+aeiou      haeiou     A vowel before d and h or a vowel after it
+
+"empty" means a blank field. With Before = e and After = o, only the
+second d in dedo qualifies. Keep aeiou and haeiou for the /d/ project.
 
 "Options" sets the three folders, tier numbers, annotation mode and
 number of fields per match. In Manual mode, "Continue" shows all field
@@ -116,8 +125,15 @@ before the first correction in each session (.tsv.bak1, .tsv.bak2, etc.).
 Output
 ------
 
-Each recording has its own files in Interview/Ergebnisse. For analysis,
-use the file ending in _d_ctx_anno.tsv. The matching TXT file contains the
+Each recording has its own files in Interview/Ergebnisse. Use the same
+settings when resuming. For manual annotation of d the TSV endings are
+
+    _d_ctx_anno.tsv       Both fields filled (project default)
+    _d_before_anno.tsv    Before only
+    _d_after_anno.tsv     After only
+    _d_anno.tsv           Both fields empty
+
+An unrestricted side is recorded as NA. The matching TXT file contains the
 same data. Both files are required to resume annotation. Keep the pair
 together and avoid renaming or editing either file outside the script.
 

@@ -12,13 +12,15 @@ PolyMaus finds a character in aligned words, measures pitch and context, and opt
 4. Choose **Manual** and enter comma-separated field names, for example `var, notes`. The order becomes the column order. For the intervocalic /d/ analysis keep the field named `var`. **Automatic** extracts measurements without opening the editor or appending custom fields.
 5. Leave **First file** at −1 and click **OK**. In the picker, choose recordings by name. Both endpoints are included. Pick the same name twice for a single recording. With just one WAV, the picker shows its name directly. **Start** resumes each recording at its first open match and skips verified complete files. **Review** lists saved matches from the first selected recording, including completed recordings.
 
-The picker shows **Search tier**, **Target**, **Context**, **Before**, **After** and **Polytonia**. For example, with target `d`, **Before** = `e` and **After** = `o`, only the second d in *dedo* qualifies. **Any** ignores the context fields. The labels **[no MAUS]** and **[no Polytonia]** indicate which files are absent. Choose **Skip Polytonia** only if the analysis does not require the tone labels.
+The picker shows **Search tier**, **Target**, **Before**, **After** and **Polytonia**. Leave either context field empty for no restriction on that side. Leave both empty to find every occurrence. For example, with target `d`, **Before** = `e` and **After** = `o`, only the second d in *dedo* qualifies. The labels **[no MAUS]** and **[no Polytonia]** indicate which files are absent. Choose **Skip Polytonia** only if the analysis does not require the tone labels.
 
 **Options** sets the folders, tier numbers, annotation mode and field count. In manual mode use **Continue** to name all fields in one dialog (up to ten). **Back** revisits the settings. **Cancel** discards pending changes in Options. Returning from Options preserves the selected filenames unless the WAV list or folder changed. Use the same settings when resuming.
 
 The picker marks incomplete sets. The script checks all selected recordings for missing grids before writing results. A missing grid outside the selection does not block the run.
 
-For scripted runs, the three numeric inputs remain available. **First file** 0 lists files in the Info window. Positive values select recordings by number in WAV filename order, starting at 1. **Last file** 0 includes the rest of the list. **Start match** 0 resumes. For example, `2, 4, 0` processes files 2 through 4 and `2, 2, 12` opens match 12 of file 2 in manual mode. The interactive picker ignores the last two numeric inputs.
+For scripted runs, remove the old `Filter_context` argument. Pass the two strings **Before** and **After** immediately after **Target**, including an empty string for each unrestricted side. For the former unfiltered mode, pass two empty strings.
+
+**First file** 0 lists files in the Info window. Positive values select recordings by number in WAV filename order, starting at 1. **Last file** 0 includes the rest of the list. **Start match** 0 resumes. For example, `2, 4, 0` processes files 2 through 4 and `2, 2, 12` opens match 12 of file 2 in manual mode. The interactive picker ignores the last two numeric inputs.
 
 Praat computes all matches for one recording before opening its first editor. In a long recording there can be a short wait. Check the Info window for progress.
 
@@ -32,7 +34,14 @@ Praat computes all matches for one recording before opening its first editor. In
 
 The original pipeline defaults are ORT-MAU 1, KAN-MAU 2, speaker 13 and TRN 15. Check the speaker tier especially carefully. A grid can contain both SPK-MAU and SPD in different positions. Use the speaker tier specified by your annotation protocol. Speaker and chunk labels are read at the word midpoint. Orthographic and phonological intervals must align. Check that the selected tiers are interval tiers. Disable merging if there is no Polytonia file.
 
-With context filtering on, **Before** and **After** are sets of individual characters. The defaults are `aeiou` and `haeiou`. Add accented characters explicitly if your protocol requires them. The filter can look across an immediate word boundary. Empty neighbouring intervals block that match. Turning filtering off retains the historical NA values for context and the default boundary flag. The script does not infer a new phonological context.
+**Before** and **After** are sets of individual characters. The defaults are `aeiou` and `haeiou`. Add accented characters explicitly if your protocol requires them. A filled field requires a matching neighbour and can look across an immediate word boundary. An empty adjacent interval or recording edge blocks a match only on a restricted side. An unrestricted side is recorded as `NA` and does not set the boundary flag.
+
+| Before | After | Matches | Manual output for d |
+|---|---|---|---|
+| Empty | Empty | All occurrences | `sample_d_anno.tsv` |
+| `aeiou` | Empty | d preceded by one of the listed vowels | `sample_d_before_anno.tsv` |
+| Empty | `aeiou` | d followed by one of the listed vowels | `sample_d_after_anno.tsv` |
+| `aeiou` | `haeiou` | Both conditions met | `sample_d_ctx_anno.tsv` |
 
 ## Annotating and correcting
 
@@ -50,7 +59,7 @@ The editor highlights the word with up to 100 ms of surrounding audio on either 
 
 ## Results and recovery
 
-For a filtered, manually annotated search for `d`, use `sample_d_ctx_anno.tsv`. A `.txt` mirror is saved alongside it. Both files are tab-separated. Supply **one TSV** to downstream tools. Keep the pair together for resumption. The automatic suffix is `_noAnno`. Unfiltered filenames omit `_ctx`. Merged grids are written to the results folder only if absent. Each run uses a fresh merge in memory.
+For the intervocalic /d/ project, keep both default sets and use `sample_d_ctx_anno.tsv`. A `.txt` mirror is saved alongside it. Both files are tab-separated. Supply **one TSV** to downstream tools. Keep the pair together for resumption. The automatic suffix is `_noAnno`. Use a separate results folder when changing the symbols within a set. Merged grids are written to the results folder only if absent. Each run uses a fresh merge in memory.
 
 - Every confirmed match is saved. The first correction in each session creates a numbered pre-edit copy such as `.tsv.bak1`. A backup represents the file before that correction and can lack later rows.
 - To resume, use the same Praat version, inputs, settings, field names and field order. The script verifies the header and the 38 extracted values of every existing row before skipping a completed file. This includes recalculating pitch, which can take time. Manual start indices cannot skip unsaved rows.

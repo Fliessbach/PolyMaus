@@ -39,9 +39,9 @@ class Workflow(unittest.TestCase):
         self.tsv = self.out / "example_d_ctx_anno.tsv"
 
     def run_script(self, script=SCRIPT, mode="Manual", fields="var, notes", start=0,
-                   search="Graphemes", poly=1, context=1, target="d", error=None):
+                   search="Graphemes", poly=1, before="aeiou", after="haeiou", target="d", error=None):
         return praat(script, self.root, self.root, self.out, 1, 2, 3, 4,
-                     search, target, context, "aeiou", "haeiou", poly,
+                     search, target, before, after, poly,
                      mode, fields, 1, 0, start, error=error)
 
     def simulate(self, steps, finish=3, **kwargs):
@@ -116,10 +116,23 @@ appendInfoLine: "steps=", step
         original = path.read_bytes()
         self.run_script(mode="Automatic", error="already exists")
         self.assertEqual(path.read_bytes(), original)
-        self.run_script(mode="Automatic", search="Phonemes", poly=0, context=0)
+        self.run_script(mode="Automatic", search="Phonemes", poly=0, before="", after="")
         self.assertEqual(text(self.out / "example_d_noAnno.tsv").splitlines()[1].split("\t")[-1], "NA")
         self.run_script(mode="Automatic", target="z")
         self.assertEqual(len(text(self.out / "example_z_ctx_noAnno.tsv").splitlines()), 1)
+
+    def test_context_at_edges(self):
+        # Probe both recording edges and both sides of an empty interval.
+        grid = self.root/"example.TextGrid"
+        data = text(grid).replace("cada","dad").replace("dedo","").replace("nada","dad")
+        grid.write_text(data,encoding="utf-8")
+        for before,after,suffix,positions in [
+                ("a","","_before",["3","3"]), ("","a","_after",["1","1"]),
+                ("a","a","_ctx",[]), ("","","",["1","3","1","3"])]:
+            with self.subTest(before=before,after=after):
+                self.run_script(mode="Automatic",search="Phonemes",before=before,after=after)
+                rows = text(self.out/f"example_d{suffix}_noAnno.tsv").splitlines()[1:]
+                self.assertEqual([row.split("\t")[18] for row in rows],positions)
 
     def test_incompatible_and_partial_files(self):
         self.simulate([(1,"NA","3",3)])

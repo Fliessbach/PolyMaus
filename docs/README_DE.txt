@@ -60,14 +60,23 @@ Die Vorgaben für /d/ stehen direkt im Startfenster.
 Search tier    Graphemes (ORT) für die Schreibung, Phonemes (KAN)
                für die Lautfolge.
 Target         Ein Zeichen, voreingestellt ist das kleine d.
-Context        "Match both sides" prüft beide Seiten. "Any" ignoriert
-               die Eingaben in "Before" und "After".
 Before         Zulässige Zeichen unmittelbar davor, z. B. aeiou
 After          Zulässige Zeichen unmittelbar danach, z. B. haeiou
 
+Ein leeres Feld lässt die jeweilige Seite uneingeschränkt. Bleiben
+beide Felder leer, findet die Suche alle Vorkommen des Suchzeichens.
 Alternativen ohne Leerzeichen eingeben. Groß- und Kleinschreibung
-beachten und Akzentbuchstaben bei Bedarf ergänzen. Mit "Before" = e
-und "After" = o findet die Suche in dedo nur das zweite d.
+beachten und Akzentbuchstaben bei Bedarf ergänzen.
+
+Before     After      Treffer für das Suchzeichen d
+leer       leer       Jedes d
+aeiou      leer       Unmittelbar vor d steht ein Vokal
+leer       aeiou      Unmittelbar nach d steht ein Vokal
+aeiou      haeiou     Davor ein Vokal, danach h oder ein Vokal
+
+Bei „leer“ das Feld frei lassen. Mit "Before" = e und "After" = o
+findet die Suche in dedo nur das zweite d. Für das /d/-Projekt die
+Vorgaben aeiou und haeiou beibehalten.
 
 "Options" öffnet die drei Ordnerangaben, die Ebenennummern, den
 Annotationsmodus und die Zahl der Felder pro Treffer. Im Modus
@@ -128,8 +137,15 @@ Korrektur jeder Sitzung wird eine Sicherung angelegt (.tsv.bak1 usw.).
 Ausgabe
 -------
 
-Die Ergebnisse liegen je Aufnahme in Interview/Ergebnisse. Zur Auswertung
-wird die Datei mit der Endung _d_ctx_anno.tsv verwendet. Die zugehörige
+Die Ergebnisse liegen je Aufnahme in Interview/Ergebnisse. Bei manueller
+Annotation von d haben die TSV-Dateien folgende Endungen.
+
+    _d_ctx_anno.tsv       Beide Felder ausgefüllt (Projektvorgabe)
+    _d_before_anno.tsv    Nur "Before" ausgefüllt
+    _d_after_anno.tsv     Nur "After" ausgefüllt
+    _d_anno.tsv           Beide Felder leer
+
+Für eine ungeprüfte Seite steht in der Kontextspalte NA. Die zugehörige
 TXT-Datei enthält dieselben Daten. Beide Dateien werden zum Fortsetzen
 benötigt. Die Dateien nicht getrennt umbenennen oder extern bearbeiten.
 

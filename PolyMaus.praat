@@ -13,7 +13,8 @@ form PolyMaus
         button Phonemes
         button Graphemes
     word Target d
-    boolean Filter_context 1
+    comment Leave either field empty for no restriction on that side.
+    comment Leave both empty to find all occurrences of the target.
     sentence Before aeiou
     sentence After haeiou
     boolean Merge_polytonia 1
@@ -33,9 +34,6 @@ phontier = kAN_tier
 speakertier = speaker_tier
 chunktier = chunk_tier
 searchTier = search
-filterContext = filter_context
-precedingTargetSet$ = before$
-followingTargetSet$ = after$
 polytoniaBool = merge_polytonia
 checkMausTiers = 0
 # Shared workflow. The project build changes only the setup above.
@@ -43,9 +41,7 @@ procedure checkSearch
     searchError$ = ""
     if length(target$) <> 1 or index("/\:*?""<>|", target$) or index_regex(target$, "\s")
         searchError$ = "Choose one character suitable for use in a filename."
-    elsif filterContext and (precedingTargetSet$ = "" or followingTargetSet$ = "")
-        searchError$ = "Specify both context sets or turn off context filtering."
-    elsif filterContext and index_regex(precedingTargetSet$ + followingTargetSet$, "\s")
+    elsif index_regex(before$ + after$, "\s")
         searchError$ = "Enter the symbols in Before and After without spaces."
     endif
 endproc
@@ -139,8 +135,13 @@ procedure recordingPaths
         missing$ = missing$ + "    Missing: " + baseName$ + "_polytonia.TextGrid"
     endif
     resultStem$ = results_folder$ + "/" + baseName$ + "_" + target$
-    if filterContext
+    # Keep one-sided searches separate from existing annotation pairs.
+    if before$ <> "" and after$ <> ""
         resultStem$ = resultStem$ + "_ctx"
+    elsif before$ <> ""
+        resultStem$ = resultStem$ + "_before"
+    elsif after$ <> ""
+        resultStem$ = resultStem$ + "_after"
     endif
     if mode = 1
         resultStem$ = resultStem$ + "_anno"
@@ -371,8 +372,8 @@ procedure collectMatches
                     precedingTarget$ = "NA"
                     followingTarget$ = "NA"
                     matchAcrossWordBoundary$ = "no"
-                    if filterContext = 1
-                        # Determine preceding target
+                    # Check only requested sides. A blank side also permits a missing neighbour.
+                    if before$ <> ""
                         if iIndexTarget > 1
                             precedingTarget$ = mid$(labelToSearch$, iIndexTarget - 1, 1)
                         else
@@ -388,7 +389,11 @@ procedure collectMatches
                                 endif
                             endif
                         endif
-                        # Determine following target
+                        if precedingTarget$ = "NA" or index(before$, precedingTarget$) = 0
+                            goto ready
+                        endif
+                    endif
+                    if after$ <> ""
                         if iIndexTarget < labelLength
                             followingTarget$ = mid$(labelToSearch$, iIndexTarget + 1, 1)
                         else
@@ -404,8 +409,7 @@ procedure collectMatches
                                 endif
                             endif
                         endif
-                        # Both immediate neighbours must match.
-                        if precedingTarget$ = "NA" or followingTarget$ = "NA" or index(precedingTargetSet$, precedingTarget$) = 0 or index(followingTargetSet$, followingTarget$) = 0
+                        if followingTarget$ = "NA" or index(after$, followingTarget$) = 0
                             goto ready
                         endif
                     endif
@@ -689,12 +693,11 @@ procedure fileMenu
             option: "Phonemes (KAN)"
             option: "Graphemes (ORT)"
         sentence: "Target", target$
-        optionMenu: "Context", 2 - filterContext
-            option: "Match both sides"
-            option: "Any (ignore Before and After)"
         comment: "One target symbol. Enter neighbours without spaces. Case matters."
-        sentence: "Before", precedingTargetSet$
-        sentence: "After", followingTargetSet$
+        comment: "Leave either field empty for no restriction on that side."
+        comment: "Leave both empty to find all occurrences of the target."
+        sentence: "Before", before$
+        sentence: "After", after$
         optionMenu: "Polytonia", 2 - polytoniaBool
             option: "Merge _polytonia.TextGrid"
             option: "Skip Polytonia"
@@ -746,9 +749,6 @@ procedure fileMenu
     endif
     if choiceAction <> 1
         searchTier = search_tier
-        filterContext = 2 - context
-        precedingTargetSet$ = before$
-        followingTargetSet$ = after$
         polytoniaBool = 2 - polytonia
         if nFiles > 1
             fromFile = first
