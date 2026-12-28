@@ -12,7 +12,7 @@ The [archived v1 script](https://zenodo.org/records/17776638) and the GitHub 1.0
 | 4. Context Filter Settings | Allowed preceding and following symbols | Blank **Before** or **After** leaves that side unrestricted. Clear both to find all occurrences. |
 | 5. Polytonia merge | Include the additional grid or skip it | **Polytonia** next to the file selection |
 | 6. Annotations | Manual or automatic, explanation of repeated occurrences | **Options → Annotation**. Position and occurrence appear in the editor. |
-| 7. Custom Annotation Fields | Field count and a single start index for every file | **Options → Fields per match**. **Start** resumes each file independently. **Review** selects a saved match in one file. |
+| 7. Custom Annotation Fields | Field count and a single start index for every file | **Options → Number of fields** sets the number of columns to fill in. **Start** resumes each file independently. **Review** selects a saved match in one file. |
 | 8–9. Define annotation field | A separate name dialog for each field | One **Annotation fields** dialog for all names, skipped for zero fields and automatic mode |
 | Existing results warning | A folder-wide warning for existing results | Check the selected file pairs and saved rows before resuming. Refuse existing automatic output. |
 | 10. Select file range | Indices from the Objects window | **First** and **Last** list WAV filenames. A single WAV is shown directly. |

@@ -14,7 +14,9 @@ PolyMaus finds a character in aligned words, measures pitch and context, and opt
 
 The picker shows **Search tier**, **Target**, **Before**, **After** and **Polytonia**. Leave either context field empty for no restriction on that side. Leave both empty to find every occurrence. For example, with target `d`, **Before** = `e` and **After** = `o`, only the second d in *dedo* qualifies. The labels **[no MAUS]** and **[no Polytonia]** indicate which files are absent. Choose **Skip Polytonia** only if the analysis does not require the tone labels.
 
-**Options** sets the folders, tier numbers, annotation mode and field count. In manual mode use **Continue** to name all fields in one dialog (up to ten). **Back** revisits the settings. **Cancel** discards pending changes in Options. Returning from Options preserves the selected filenames unless the WAV list or folder changed. Use the same settings when resuming.
+Use **Options** to change folders, tier numbers and annotation settings. In **Manual** mode, **Number of fields** determines how many columns you fill in for each match. Each field adds one column. For a variant code and a comment, enter **2** and choose **Continue** to name them. The interview preset uses `var` and `com`. Use **Back** to change the number or **Apply** to accept the names. You can define up to ten fields. Choose **0** to inspect each match without adding columns. **Automatic** saves measurements without opening the editor and ignores this setting.
+
+**Cancel** discards changes made in Options. Returning from Options preserves the selected filenames unless the WAV list or folder changed. Use the same settings when resuming.
 
 The picker marks incomplete sets. The script checks all selected recordings for missing grids before writing results. A missing grid outside the selection does not block the run.
 

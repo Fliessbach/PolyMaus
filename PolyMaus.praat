@@ -21,8 +21,9 @@ form PolyMaus
     choice Mode 1
         button Manual
         button Automatic
+    comment In Manual mode, separate column names with commas. Leave blank for none.
     sentence Fields var, notes
-    comment First file -1 opens the file picker. Use 0 for the list or 1 to start at file 1.
+    comment Keep First file at -1 to choose recordings by name. Use 0 to list them.
     integer First_file -1
     integer Last_file_(0_for_all) 0
     integer Start_match_(0_to_resume) 0
@@ -40,9 +41,9 @@ checkMausTiers = 0
 procedure checkSearch
     searchError$ = ""
     if length(target$) <> 1 or index("/\:*?""<>|", target$) or index_regex(target$, "\s")
-        searchError$ = "Choose one character suitable for use in a filename."
+        searchError$ = "Enter one character in Target. It must be valid in a filename."
     elsif index_regex(before$ + after$, "\s")
-        searchError$ = "Enter the symbols in Before and After without spaces."
+        searchError$ = "Enter letters or symbols without spaces in Before and After."
     endif
 endproc
 
@@ -60,7 +61,7 @@ if start_match < 0
 endif
 wavList$# = fileNames$# (wav_folder$ + "/*.wav")
 if size(wavList$#) = 0 and first_file <> -1
-    exitScript: "No WAV files. Put each .wav, .TextGrid and _polytonia.TextGrid in ", wav_folder$
+    exitScript: "No WAV files found. Check the recording folder: ", wav_folder$
 endif
 review = 0
 if first_file = -1
@@ -160,7 +161,7 @@ for iFile from first_file to last_file
         exitScript: fileName$, missing$
     endif
     if fileReadable(path$) <> fileReadable(mirror$)
-        exitScript: "Incomplete output pair. Check both files before continuing: ", resultStem$
+        exitScript: "Incomplete output pair. Restore the matching TSV and TXT files for ", resultStem$
     endif
     if fileReadable(path$) and mode = 2
         exitScript: "Automatic output already exists. Choose a new results folder: ", path$
@@ -173,7 +174,7 @@ skippedFiles = 0
 for iFile from first_file to last_file
     @recordingPaths
     if fileReadable(path$) <> fileReadable(mirror$)
-        exitScript: "Incomplete output pair. Check both files before continuing: ", resultStem$
+        exitScript: "Incomplete output pair. Restore the matching TSV and TXT files for ", resultStem$
     endif
     if fileReadable(path$) and mode = 2
         exitScript: "Automatic output already exists. Choose a new results folder: ", path$
@@ -226,7 +227,7 @@ for iFile from first_file to last_file
         if not fileReadable(mergedPath$)
             Save as text file: mergedPath$
         else
-            appendInfoLine: "Existing merged grid left intact. Using a fresh merge in memory."
+            appendInfoLine: "Kept the saved merged TextGrid. This run uses the current input grids."
         endif
     endif
     @collectMatches
@@ -471,14 +472,14 @@ procedure loadResults
     endfor
     if fileReadable(path$)
         if readFile$(path$) <> readFile$(mirror$)
-            @reject: "The TSV and TXT contents differ."
+            @reject: "The TSV and TXT contents differ. Keep both files and check the last saved row."
         endif
         lines$# = readLinesFromFile$# (path$)
         if size(lines$#) < 1
             @reject: "Empty output."
         endif
         if lines$#[1] <> header$
-            @reject: "Different columns. Check the annotation field names and order."
+            @reject: "Different columns. Use the same annotation field names in the same order as before."
         endif
         saved = size(lines$#) - 1
         if saved > total
@@ -519,7 +520,7 @@ procedure loadResults
     if mode = 1
         checkpoint$ = readFile$(path$)
         if right$(checkpoint$, 1) <> newline$
-            @reject: "Incomplete last line. Check both files for a truncated save."
+            @reject: "Incomplete last line. Check the last saved row in both the TSV and the TXT."
         endif
     endif
 endproc
@@ -536,7 +537,7 @@ procedure annotate
     endif
     notice$ = ""
     if saved > 0
-        notice$ = "Resuming. " + string$(saved) + " saved. Back keeps drafts until you exit."
+        notice$ = "Matches already saved in this recording: " + string$(saved) + "."
     endif
     while not stopSession
         if cursor > total
@@ -566,7 +567,7 @@ procedure annotate
                     if cursor > 1
                         cursor = cursor - 1
                     else
-                        notice$ = "First match in this file. Your draft is still here."
+                        notice$ = "This is the first match in this recording. Your entries are still here."
                     endif
                 else
                     @saveMatch
@@ -669,7 +670,7 @@ procedure chooseRecordings
         elsif nFiles = 0
             warning$ = "Set the WAV folder in Options or add recordings and run again."
         elsif first_file > last_file
-            warning$ = "Last must follow or equal First."
+            warning$ = "Last must follow First in the list or be the same recording."
         else
             for iFile from first_file to last_file
                 @recordingPaths
@@ -692,8 +693,8 @@ procedure fileMenu
         optionMenu: "Search tier", searchTier
             option: "Phonemes (KAN)"
             option: "Graphemes (ORT)"
-        sentence: "Target", target$
-        comment: "One target symbol. Enter neighbours without spaces. Case matters."
+        sentence: "Target (one character)", target$
+        comment: "Searches are case-sensitive. In Before and After, omit spaces."
         comment: "Leave either field empty for no restriction on that side."
         comment: "Leave both empty to find all occurrences of the target."
         sentence: "Before", before$
@@ -702,15 +703,15 @@ procedure fileMenu
             option: "Merge _polytonia.TextGrid"
             option: "Skip Polytonia"
         if nFiles = 0
-            comment: "No WAV files in " + wav_folder$ + ". Check Options."
+            comment: "No WAV files in " + wav_folder$ + ". Choose the WAV folder in Options."
         else
             if noPoly > 0 and warning$ = ""
-                comment: "Missing Polytonia? Add the grids or choose Skip Polytonia."
+                comment: "Add missing Polytonia files. Skip Polytonia omits all tone labels."
             endif
             if nFiles = 1
                 comment: "Recording: " + menuLabel$[1]
             else
-                comment: "Both endpoints count. For one file, choose the same name twice."
+                comment: "Select a range. For one recording, set First and Last to the same file."
                 optionMenu: "First", fromFile
                 for idx to nFiles
                     option: menuLabel$[idx]
@@ -721,26 +722,27 @@ procedure fileMenu
                 endfor
             endif
         endif
-        comment: "Options   ·   Folders, tiers, annotation mode and fields"
+        if warning$ = ""
+            comment: "Use Options to change folders, tiers or annotation settings."
+        else
+            comment: warning$
+        endif
         if mode = 1
             if length(fields$) > 18
                 fieldCount = 1 + length(fields$) - length(replace$(fields$, ",", "", 0))
-                comment: "Manual   ·   Fields: " + string$(fieldCount) + "   ·   Start resumes and skips finished files."
+                comment: "Manual (" + string$(fieldCount) + " fields). Start opens the first unsaved match."
             elsif fields$ <> ""
-                comment: "Manual (" + fields$ + ")   ·   Start resumes and skips finished files."
+                comment: "Manual (" + fields$ + "). Start opens the first unsaved match."
             else
-                comment: "Manual (no fields)   ·   Start resumes and skips finished files."
+                comment: "Manual (no fields). Start opens the first unsaved match."
             endif
             if nFiles > 1
-                comment: "Review opens saved matches for the file under First."
+                comment: "To correct a saved match, choose its file under First and click Review."
             else
-                comment: "Review opens saved matches by word and context."
+                comment: "To correct a saved match, click Review."
             endif
         else
-            comment: "Automatic export. Start writes measurements without opening the editor."
-        endif
-        if warning$ <> ""
-            comment: warning$
+            comment: "Automatic mode. Start saves the measurements without opening the editor."
         endif
     if mode = 1
         choiceAction = endPause ("Cancel", "Options...", "Review...", "Start", 4, 1)
@@ -767,7 +769,8 @@ endproc
 procedure matchMenu
     beginPause: "PolyMaus  |  Review"
         comment: fileName$
-        comment: "The word is in brackets. Pos. indicates the position within the word."
+        comment: "Choose a saved match. The word is in brackets."
+        comment: "Pos. tells you where the target occurs in the word, counting from 1."
         optionMenu: "Match", saved
         for idx to saved
             option: matchLabel$[idx]
@@ -818,7 +821,7 @@ procedure settings
                 elsif not folderExists(editResults$) and not (checkMausTiers and editResults$ = "Interview/Ergebnisse")
                     hint$ = "Choose an existing results folder."
                 elsif editMode = 1 and (editCount < 0 or editCount > 10)
-                    hint$ = "Choose 0 to 10 fields."
+                    hint$ = "Enter a number from 0 to 10 in Number of fields."
                 else
                     newList$# = fileNames$# (editWav$ + "/*.wav")
                     if size(newList$#) = 0
@@ -831,11 +834,11 @@ procedure settings
                 for j to editCount
                     entry$ = replace_regex$(editName$[j], "^ +| +$", "", 0)
                     if entry$ = ""
-                        hint$ = "Enter a name for every field."
+                        hint$ = "Enter a column name for Field " + string$(j) + "."
                     else
                         folded$ = replace_regex$(entry$, ".", "\L&", 0)
                         if index(entry$, ",") or index(entry$, tab$) or index(seenNames$,tab$ + folded$ + tab$)
-                            hint$ = "Use unique field names without commas or tabs."
+                            hint$ = "Give each field a different name. Leave out commas and tabs."
                         endif
                         seenNames$ = seenNames$ + folded$ + tab$
                         if editFields$ <> ""
@@ -888,7 +891,11 @@ endproc
 procedure settingsPage
     if page = 1
         beginPause: "PolyMaus  |  Options"
-            comment: "Use existing folders. Relative paths start at the script folder."
+            if hint$ <> ""
+                comment: hint$
+            else
+                comment: "You can use full paths or paths relative to the script folder."
+            endif
             sentence: "WAV folder", editWav$
             sentence: "TextGrid folder", editGrid$
             sentence: "Save results in", editResults$
@@ -897,15 +904,14 @@ procedure settingsPage
             integer: "Phonemes (KAN-MAU)", editKan
             integer: "Speaker (SPK-MAU or SPD)", editSpk
             integer: "Turns (TRN)", editTrn
-            comment: "Manual opens each match. Automatic exports measurements only."
+            comment: "Manual lets you add notes and codes. Automatic saves measurements only."
             optionMenu: "Annotation", editMode
                 option: "Manual"
                 option: "Automatic"
-            comment: "In manual mode, choose 0 to 10 fields. Name them in the next step."
-            integer: "Fields per match", editCount
-        if hint$ <> ""
-            comment: hint$
-        endif
+            comment: "How many custom annotation fields do you need?"
+            comment: "Each field adds one column to the results table."
+            comment: "For example, enter 2 for a variant code and a comment."
+            integer: "Number of fields (0 to 10)", editCount
         movePage = endPause ("Cancel", "Continue", 2, 1)
         if movePage = 2
             movePage = 3
@@ -917,12 +923,12 @@ procedure settingsPage
             editSpk = speaker
             editTrn = turns
             editMode = annotation
-            editCount = fields_per_match
+            editCount = number_of_fields
         endif
     else
         beginPause: "PolyMaus  |  Annotation fields"
-            comment: "Enter one column name per field."
-            comment: "Keep the original names and order when resuming."
+            comment: "Name each field. These names appear at the top of the results table."
+            comment: "If you are resuming, keep the same names in the same order."
             for j to editCount
                 sentence: "Field " + string$(j), editName$[j]
             endfor
@@ -952,26 +958,27 @@ procedure matchDialog
             endif
             comment: context$[cursor]
             comment: location$[cursor]
-            comment: "Click the editor title bar to keep the selection. Ctrl+N / Ctrl+O zoom."
+            comment: "Click the editor title bar to keep the word selected. Ctrl+N / Ctrl+O zoom."
             if cursor <= saved
-                comment: "Saved match. Next or Pause replaces this row. Back keeps drafts."
+                comment: "Already saved. Next or Pause updates this row."
             else
-                comment: "New match. Back keeps your draft. Stop discards unsaved edits."
+                comment: "New match. Next saves your entry and moves to the next match."
             endif
             if notice$ <> ""
                 comment: notice$
             endif
             if nFields = 0
-                comment: "No custom fields. Next confirms this match."
+                comment: "No fields to fill in. Choose Next to confirm this match."
             elsif fields$ = "var, com"
-                sentence: "Var", draft$[cursor,1]
-                sentence: "Com", draft$[cursor,2]
+                sentence: "Var (variant code)", draft$[cursor,1]
+                sentence: "Com (comment)", draft$[cursor,2]
             else
                 for field to nFields
                     sentence: "Value " + string$(field) + " (" + labels$#[field] + ")", draft$[cursor,field]
                 endfor
             endif
-            comment: "Next saves. Pause saves and ends the session. Back keeps drafts."
+            comment: "Back keeps your draft. Pause saves this match and ends the session."
+            comment: "Stop ends the session and discards all unsaved changes."
         action = endPause ("Stop", "Back", "Pause", "Next", 4, 1)
         Close
     endeditor
@@ -989,11 +996,11 @@ endproc
 
 procedure finishDialog
     beginPause: "PolyMaus  |  " + baseName$
-        comment: "All " + string$(saved) + " matches saved. Back reopens the last match."
+        comment: "Matches saved: " + string$(saved) + " of " + string$(total) + ". Back reopens the last match."
         if iFile < last_file
-            comment: "Finish file continues to the next selected recording."
+            comment: "Choose Finish file to continue to the next recording, or Stop to exit."
         else
-            comment: "Finish file ends the session."
+            comment: "This is the last recording. Choose Finish file to end the session."
         endif
     finish = endPause ("Stop", "Back", "Finish file", 3, 1)
 endproc

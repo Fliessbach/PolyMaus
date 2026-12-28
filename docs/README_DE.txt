@@ -29,15 +29,18 @@ Start
 3. In Praat über "Praat > Open Praat script..." die Datei
    PolyMaus.praat öffnen. Im Skriptfenster "Run > Run" wählen.
 
-4. Für alle Aufnahmen auf "Start" klicken. Bei nur einer Aufnahme
-   steht der Dateiname direkt im Fenster.
+4. Für das /d/-Projekt die Vorgaben beibehalten und auf "Start"
+   klicken. Der Editor öffnet den ersten noch nicht gespeicherten
+   Treffer. "Options" kann dabei übersprungen werden.
 
 
 Aufnahmen auswählen
 -------------------
 
-Bei mehreren Aufnahmen zeigen "First" und "Last" die nummerierten
-WAV-Dateinamen aus dem Ordner Interview. Beide Grenzen zählen mit.
+Bei einer einzigen Aufnahme steht der Dateiname direkt im Fenster.
+Bei mehreren Aufnahmen unter "First" und "Last" die WAV-Dateien
+auswählen. PolyMaus bearbeitet beide Aufnahmen und alle, die in
+der Liste dazwischen stehen.
 
 Alle Aufnahmen      Die Vorauswahl beibehalten.
 Eine Aufnahme       Unter "First" und "Last" denselben Namen auswählen.
@@ -52,19 +55,20 @@ einen anderen Bereich wählen. Für die /d/-Analyse die Einstellung
 Analysen ohne Tonlabels vorgesehen.
 
 
-Suche und Optionen
-------------------
+Suche
+-----
 
 Die Vorgaben für /d/ stehen direkt im Startfenster.
 
-Search tier    Graphemes (ORT) für die Schreibung, Phonemes (KAN)
-               für die Lautfolge.
+Search tier    "Graphemes (ORT)" durchsucht die geschriebenen Wörter.
+               "Phonemes (KAN)" durchsucht die Lautschrift.
 Target         Ein Zeichen, voreingestellt ist das kleine d.
 Before         Zulässige Zeichen unmittelbar davor, z. B. aeiou
 After          Zulässige Zeichen unmittelbar danach, z. B. haeiou
 
-Ein leeres Feld lässt die jeweilige Seite uneingeschränkt. Bleiben
-beide Felder leer, findet die Suche alle Vorkommen des Suchzeichens.
+Bleibt "Before" leer, ist das Zeichen davor beliebig. Dasselbe gilt
+für "After" und das Zeichen danach. Bleiben beide Felder leer, findet
+die Suche alle Vorkommen des Suchzeichens.
 Alternativen ohne Leerzeichen eingeben. Groß- und Kleinschreibung
 beachten und Akzentbuchstaben bei Bedarf ergänzen.
 
@@ -78,29 +82,51 @@ Bei „leer“ das Feld frei lassen. Mit "Before" = e und "After" = o
 findet die Suche in dedo nur das zweite d. Für das /d/-Projekt die
 Vorgaben aeiou und haeiou beibehalten.
 
-"Options" öffnet die drei Ordnerangaben, die Ebenennummern, den
-Annotationsmodus und die Zahl der Felder pro Treffer. Im Modus
-"Manual" zeigt "Continue" alle Feldnamen zusammen. Mit "Back" geht
-es zurück, mit "Apply" werden die Änderungen übernommen. Bei null
-Feldern und im Modus "Automatic" entfällt dieser Schritt. "Cancel"
-verwirft Änderungen in den Optionen. "Start" beginnt die Bearbeitung.
-Beim nächsten Skriptstart gelten wieder die Projektvorgaben.
-Zum Fortsetzen dieselben Einstellungen und Spaltennamen verwenden.
+
+Optionen und Annotationsfelder
+------------------------------
+
+Unter "Options" lassen sich Ordner, Ebenennummern im TextGrid und
+Annotationsmodus ändern. Im Modus "Manual" öffnet der Editor jeden
+Treffer zur Bearbeitung. Im Modus "Automatic" speichert PolyMaus
+nur die Messwerte. Der Editor bleibt geschlossen, die Angaben zu
+den Annotationsfeldern werden ignoriert.
+
+"Number of fields" fragt, wie viele Angaben zu jedem Treffer erfasst
+werden sollen. Für jede Angabe gibt es eine eigene Spalte in der
+Ergebnistabelle. Für das /d/-Projekt die 2 beibehalten. Ein Klick
+auf "Continue" zeigt die beiden Spaltennamen.
+
+    Field 1    var    Variantencode
+    Field 2    com    Kommentar
+
+Es sind bis zu 10 Felder möglich. Mit 0 lässt sich jeder Treffer
+im Editor prüfen, ohne einen Code oder Kommentar einzugeben. Bei
+0 Feldern und im Modus "Automatic" führt "Continue" direkt zurück
+zum Suchfenster.
+
+Mit "Back" lässt sich die Anzahl ändern. "Apply" übernimmt die Namen.
+"Cancel" verwirft Änderungen in den Optionen. "Start" beginnt die
+Bearbeitung. Beim nächsten Skriptstart gelten wieder die Vorgaben.
+Zum Fortsetzen dieselben Einstellungen, Spaltennamen und dieselbe
+Spaltenreihenfolge verwenden.
 
 
 Annotation
 ----------
 
-Die Auswahl im TextGrid-Editor umfasst das Wort mit etwas Kontext.
-Bei mehreren Vorkommen im selben Wort erscheint das Wort mehrfach.
-Die Positionsangabe im Dialog kennzeichnet das jeweilige d.
+Der Editor markiert das Wort mit einem kurzen Ausschnitt davor und
+danach. Jedes gefundene d erhält eine eigene Zeile. In dedo steht das
+erste d an Position 1, das zweite an Position 3. Die Positionsangabe
+im Dialog zeigt, welches d gerade zu kodieren ist.
 
 Var                Variantencode nach dem bisherigen Kodierschema
 Com                Kommentar, bei fehlendem Kommentar NA
 
 Next / Enter       Eingaben speichern und zum nächsten Treffer gehen.
 Back               Vorherigen Treffer derselben Aufnahme öffnen.
-                   Der Entwurf bleibt in dieser Aufnahme erhalten.
+                   Beim Zurückkehren zum aktuellen Treffer erscheinen
+                   die bisherigen Eingaben wieder.
 Pause              Treffer speichern und die gesamte Sitzung beenden.
 Stop               Gesamte Sitzung beenden. Ungespeicherte Eingaben
                    verfallen.
@@ -140,10 +166,10 @@ Ausgabe
 Die Ergebnisse liegen je Aufnahme in Interview/Ergebnisse. Bei manueller
 Annotation von d haben die TSV-Dateien folgende Endungen.
 
-    _d_ctx_anno.tsv       Beide Felder ausgefüllt (Projektvorgabe)
+    _d_ctx_anno.tsv       "Before" und "After" ausgefüllt (Vorgabe)
     _d_before_anno.tsv    Nur "Before" ausgefüllt
     _d_after_anno.tsv     Nur "After" ausgefüllt
-    _d_anno.tsv           Beide Felder leer
+    _d_anno.tsv           "Before" und "After" leer
 
 Für eine ungeprüfte Seite steht in der Kontextspalte NA. Die zugehörige
 TXT-Datei enthält dieselben Daten. Beide Dateien werden zum Fortsetzen

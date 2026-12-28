@@ -28,15 +28,16 @@ Getting started
 3. In Praat, choose "Praat > Open Praat script..." and open
    PolyMaus.praat. In the script window, choose "Run > Run".
 
-4. Click "Start" to process all recordings. If there is only one
-   recording, its name appears directly in the window.
+4. For the /d/ project, keep the defaults and click "Start". The editor
+   opens at the first unsaved match. You can skip "Options".
 
 
 Selecting recordings
 --------------------
 
-For multiple recordings, "First" and "Last" list numbered
-WAV filenames from Interview. Both endpoints are included.
+If there is just one recording, its name appears in the window.
+With several recordings, choose by WAV filename in "First" and "Last".
+PolyMaus includes both files and all recordings listed between them.
 
 All recordings      Keep the default selection.
 One recording       Choose the same name in both menus.
@@ -50,12 +51,13 @@ Add missing files and rerun the script or choose a different range.
 Keep "Merge _polytonia.TextGrid" for the /d/ project.
 
 
-Search and options
+What to search for
 ------------------
 
 The preset is ready to use. The first window shows the search settings.
 
-Search tier    Graphemes (ORT) for spelling or Phonemes (KAN) for sounds.
+Search tier    Graphemes (ORT) searches the spelling of each word.
+               Phonemes (KAN) searches the phoneme transcription.
 Target         One character, case-sensitive. The default is d.
 Before         Allowed symbols immediately before the target, e.g. aeiou
 After          Allowed symbols immediately after it, e.g. haeiou
@@ -73,33 +75,52 @@ aeiou      haeiou     A vowel before d and h or a vowel after it
 "empty" means a blank field. With Before = e and After = o, only the
 second d in dedo qualifies. Keep aeiou and haeiou for the /d/ project.
 
-"Options" sets the three folders, tier numbers, annotation mode and
-number of fields per match. In Manual mode, "Continue" shows all field
-names together. Use "Back" to revise the settings or "Apply" to keep
-them. Zero fields and Automatic mode skip the names. "Cancel" discards
-changes within Options. "Start" begins processing. Each run starts with
-the defaults. Keep the same settings and field order when resuming.
+
+Options and annotation fields
+-----------------------------
+
+Use "Options" to change folders, TextGrid tier numbers or how you
+annotate. In "Manual" mode, the editor opens for each match.
+"Automatic" saves the measurements without opening the editor and
+ignores the field settings.
+
+"Number of fields" means how many entries you want to make for each
+match. Each field adds one column to the results table. For this
+project, keep 2. Click "Continue" to see the two column names.
+
+    Field 1    var    Variant code
+    Field 2    com    Comment
+
+You can use up to 10 fields. Choose 0 to inspect each match without
+entering any codes or comments. With 0 fields or in "Automatic" mode,
+"Continue" takes you straight back to the search window.
+
+Use "Back" to change the number of fields and "Apply" to accept the
+names. "Cancel" discards changes made in Options. Click "Start" to
+begin. Each new run starts with the defaults. To resume, use the same
+settings, column names and column order as before.
 
 
 Annotation
 ----------
 
-The selection in the TextGrid editor includes the word and some context.
-If a word contains several matches, it appears once for each match.
-The position shown in the dialog identifies the current d.
+The editor selects the word with a little audio on either side.
+Each matching d gets its own row. In dedo, for example, the first d
+is at position 1 and the second is at position 3. Check the position
+shown in the dialog to see which d to code.
 
 Var                Variant code from the existing coding scheme
 Com                Comment. Leave NA if there is no comment.
 
 Next / Enter       Save the entry and advance to the next match.
 Back               Return to the previous match in this recording.
-                   The draft stays available within this recording.
+                   Your draft reappears when you come back to this match.
 Pause              Save the current match and end the entire session.
 Stop               End the entire session and discard unsaved changes.
 
-After the last match, "Back" reopens the final entry. "Finish file" advances
-to the next selected recording or ends the session. To revisit an earlier
-recording, select it when running the script again.
+After the last match, "Back" reopens the final entry. "Finish file"
+opens the next selected recording or ends the session. To revisit an
+earlier recording, select it when running the script again.
 
 
 Resuming and correcting entries
@@ -114,7 +135,7 @@ so checking long recordings can take time. The Info window shows progress.
 To correct an entry, select the recording under "First" and click
 "Review". The "Last" setting is ignored. For a single recording,
 click "Review" directly. Choose a saved match from the list and
-click "Open" to open it. Each entry shows the word in square brackets,
+click "Open". Each entry shows the word in square brackets,
 the adjacent words and the character position ("Pos.") in the word.
 This also works for completed recordings.
 
@@ -128,10 +149,10 @@ Output
 Each recording has its own files in Interview/Ergebnisse. Use the same
 settings when resuming. For manual annotation of d the TSV endings are
 
-    _d_ctx_anno.tsv       Both fields filled (project default)
-    _d_before_anno.tsv    Before only
-    _d_after_anno.tsv     After only
-    _d_anno.tsv           Both fields empty
+    _d_ctx_anno.tsv       Before and After filled in (project default)
+    _d_before_anno.tsv    Only Before filled in
+    _d_after_anno.tsv     Only After filled in
+    _d_anno.tsv           Before and After both empty
 
 An unrestricted side is recorded as NA. The matching TXT file contains the
 same data. Both files are required to resume annotation. Keep the pair
