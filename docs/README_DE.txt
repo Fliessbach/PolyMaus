@@ -1,4 +1,4 @@
-PolyMaus 1.2 RC2
+PolyMaus 1.2 RC3
 Annotation von intervokalischem /d/ in Praat
 =============================================
 
@@ -7,7 +7,7 @@ Voraussetzungen
 
 Praat (getestet unter Windows mit 6.4.33 und 7.0.03). Für jede Aufnahme
 werden eine WAV-Datei und zwei TextGrids benötigt. Keine weitere
-Installation nötig.
+Installation nötig. Die Oberfläche ist auf Englisch.
 
 
 Start
@@ -29,38 +29,52 @@ Start
 3. In Praat über "Praat > Open Praat script..." die Datei
    PolyMaus.praat öffnen. Im Skriptfenster "Run > Run" wählen.
 
-4. Für alle Aufnahmen auf "Starten" klicken. Bei nur einer Aufnahme
+4. Für alle Aufnahmen auf "Start" klicken. Bei nur einer Aufnahme
    steht der Dateiname direkt im Fenster.
 
 
 Aufnahmen auswählen
 -------------------
 
-Bei mehreren Aufnahmen zeigen "Von" und "Bis" die nummerierten
+Bei mehreren Aufnahmen zeigen "First" und "Last" die nummerierten
 WAV-Dateinamen aus dem Ordner Interview. Beide Grenzen zählen mit.
 
 Alle Aufnahmen      Die Vorauswahl beibehalten.
-Eine Aufnahme       Unter "Von" und "Bis" denselben Namen auswählen.
+Eine Aufnahme       Unter "First" und "Last" denselben Namen auswählen.
 Mehrere Aufnahmen   Den ersten und den letzten Namen auswählen.
 
-"[unvollständig]" kennzeichnet Aufnahmen mit fehlenden TextGrids.
-"Starten" zeigt an, welche Datei fehlt. Einen anderen Bereich wählen
-oder die Dateien ergänzen und das Skript neu starten. Vor der Prüfung
-des gesamten Bereichs werden keine Ergebnisse geschrieben.
+"[no MAUS]" zeigt ein fehlendes MAUS-TextGrid an. "[no Polytonia]"
+bedeutet, dass die zugehörige Datei mit der Endung _polytonia.TextGrid
+fehlt. "Start" nennt vor dem Schreiben die erste fehlende Datei im
+gewählten Bereich. Dateien ergänzen und das Skript neu starten oder
+einen anderen Bereich wählen. Für die /d/-Analyse die Einstellung
+"Merge _polytonia.TextGrid" beibehalten. "Skip Polytonia" ist für
+Analysen ohne Tonlabels vorgesehen.
 
 
-Optionen
---------
+Suche und Optionen
+------------------
 
-Die Vorgaben für intervokalisches /d/ sind bereits eingestellt.
-"Optionen" führt durch Suchebene, Suchzeichen, Kontext, Polytonia
-und Annotation. Ohne Kontextfilter entfällt die Abfrage der Zeichen
-davor und danach. Nur bei manueller Annotation werden Anzahl und
-Namen der Zusatzspalten abgefragt.
+Die Vorgaben für /d/ stehen direkt im Startfenster.
 
-"Zurück" geht einen Schritt zurück. "Abbrechen" verwirft Änderungen
-an den Optionen. Nach dem letzten Schritt erscheint die Dateiauswahl
-mit den gewählten Einstellungen. Erst "Starten" beginnt die Arbeit.
+Search tier    Graphemes (ORT) für die Schreibung, Phonemes (KAN)
+               für die Lautfolge.
+Target         Ein Zeichen, voreingestellt ist das kleine d.
+Context        "Match both sides" prüft beide Seiten. "Any" ignoriert
+               die Eingaben in "Before" und "After".
+Before         Zulässige Zeichen unmittelbar davor, z. B. aeiou
+After          Zulässige Zeichen unmittelbar danach, z. B. haeiou
+
+Alternativen ohne Leerzeichen eingeben. Groß- und Kleinschreibung
+beachten und Akzentbuchstaben bei Bedarf ergänzen. Mit "Before" = e
+und "After" = o findet die Suche in dedo nur das zweite d.
+
+"Options" öffnet die drei Ordnerangaben, die Ebenennummern, den
+Annotationsmodus und die Zahl der Felder pro Treffer. Im Modus
+"Manual" zeigt "Continue" alle Feldnamen zusammen. Mit "Back" geht
+es zurück, mit "Apply" werden die Änderungen übernommen. Bei null
+Feldern und im Modus "Automatic" entfällt dieser Schritt. "Cancel"
+verwirft Änderungen in den Optionen. "Start" beginnt die Bearbeitung.
 Beim nächsten Skriptstart gelten wieder die Projektvorgaben.
 Zum Fortsetzen dieselben Einstellungen und Spaltennamen verwenden.
 
@@ -75,15 +89,15 @@ Die Positionsangabe im Dialog kennzeichnet das jeweilige d.
 Var                Variantencode nach dem bisherigen Kodierschema
 Com                Kommentar, bei fehlendem Kommentar NA
 
-Weiter / Enter     Eingaben speichern und zum nächsten Treffer gehen.
-Zurück             Vorherigen Treffer derselben Aufnahme öffnen.
+Next / Enter       Eingaben speichern und zum nächsten Treffer gehen.
+Back               Vorherigen Treffer derselben Aufnahme öffnen.
                    Der Entwurf bleibt in dieser Aufnahme erhalten.
 Pause              Treffer speichern und die gesamte Sitzung beenden.
-Stopp              Gesamte Sitzung beenden. Ungespeicherte Eingaben
+Stop               Gesamte Sitzung beenden. Ungespeicherte Eingaben
                    verfallen.
 
-Nach dem letzten Treffer öffnet "Zurück" den letzten Eintrag erneut.
-"Fertig" wechselt zur nächsten gewählten Aufnahme oder beendet die
+Nach dem letzten Treffer öffnet "Back" den letzten Eintrag erneut.
+"Finish file" wechselt zur nächsten gewählten Aufnahme oder beendet die
 Sitzung. Ein Wechsel zu einer früheren Aufnahme erfolgt über die
 Dateiauswahl beim nächsten Start.
 
@@ -92,19 +106,19 @@ Fortsetzen und Korrigieren
 --------------------------
 
 Der Bearbeitungsstand wird für jede Aufnahme getrennt gespeichert.
-"Starten" öffnet in jeder gewählten Aufnahme den ersten noch
+"Start" öffnet in jeder gewählten Aufnahme den ersten noch
 nicht gespeicherten Treffer. Vollständig gespeicherte Aufnahmen werden
 nach der Prüfung übersprungen. Die Prüfung umfasst die Berechnung der
 Tonhöhe und den Vergleich der gespeicherten Zeilen. Dafür dieselbe
 Praat-Version wie beim ersten Durchgang verwenden. Die Prüfung kann
 bei langen Aufnahmen dauern. Der Fortschritt erscheint im Info-Fenster.
 
-Zum Korrigieren die Aufnahme unter "Von" wählen und auf "Korrigieren"
-klicken. "Bis" spielt dabei keine Rolle. Bei einer einzigen Aufnahme
-genügt ein Klick auf "Korrigieren". Die Liste zeigt alle gespeicherten
+Zum Korrigieren die Aufnahme unter "First" wählen und auf "Review"
+klicken. "Last" spielt dabei keine Rolle. Bei einer einzigen Aufnahme
+genügt ein Klick auf "Review". Die Liste zeigt alle gespeicherten
 Treffer mit dem Zielwort in eckigen Klammern und den Nachbarwörtern.
 "Pos." bezeichnet die Zeichenposition im Wort. Den gewünschten Treffer
-auswählen und auf "Öffnen" klicken. Das geht auch bei abgeschlossenen
+auswählen und auf "Open" klicken. Das geht auch bei abgeschlossenen
 Aufnahmen.
 
 Beim Speichern wird die betreffende Zeile ersetzt. Vor der ersten

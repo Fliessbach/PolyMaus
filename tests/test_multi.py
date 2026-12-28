@@ -42,7 +42,7 @@ class MultipleRecordings(unittest.TestCase):
                 shutil.copyfile(base/("example"+suffix), self.folder/(name+suffix))
 
     def run_batch(self, first=1, last=0, start=0, events=None, generic=False, error=None,
-                  pages=None, cancel=False):
+                  pages=None, cancel=False, search_edit=""):
         script = SCRIPT if generic else self.rc
         code = script.read_text(encoding="utf-8-sig")
         # Substitute user responses only. Run the actual range, review and setup logic.
@@ -50,6 +50,7 @@ class MultipleRecordings(unittest.TestCase):
             menu = f'''if warning$ <> ""
         exitScript: warning$
     endif
+    {search_edit}
     fromFile = {first}
     toFile = {last or "nFiles"}
     choiceAction = {1 if cancel else 3 if start else '3 + (mode = 1)'}'''
@@ -130,8 +131,8 @@ appendInfoLine: "visited=",step
         (self.folder/"gamma_polytonia.TextGrid").unlink()
         self.run_batch(cancel=True)
         self.run_batch(error="gamma_polytonia.TextGrid")
-        self.run_batch(3,2,error="Bis")
-        self.run_batch(1,1,1,error="Noch keine Treffer")
+        self.run_batch(3,2,error="Last must follow")
+        self.run_batch(1,1,1,error="No saved matches")
         self.assertFalse(self.out.exists())
         listing = self.run_batch(first=0,generic=True)
         self.assertIn("1\talpha.wav",listing)
@@ -145,20 +146,44 @@ appendInfoLine: "visited=",step
         self.assertEqual(self.codes("beta"),["3"])
         self.assertFalse(self.path("alpha").exists())
 
+    def test_search_fields(self):
+        self.run_batch(search_edit='target$ = "dd"',error='one character')
+        self.run_batch(search_edit='precedingTargetSet$ = ""',error='both context')
+        self.assertFalse(self.out.exists())
+        self.run_batch(1,1,search_edit='precedingTargetSet$ = "e"\n    followingTargetSet$ = "o"',
+                       events=[("alpha",1,"NA","2",4)])
+        rows = text(self.path("alpha")).splitlines()
+        self.assertEqual(len(rows),2)
+        self.assertEqual(rows[1].split("\t")[17:21],["2","3","e","o"])
+        self.assertNotIn("Korrigieren",self.rc.read_text(encoding="utf-8"))
+        self.assertEqual(self.rc.read_text(encoding="utf-8").split("# Shared workflow.")[1],
+                         SCRIPT.read_text(encoding="utf-8").split("# Shared workflow.")[1])
+
+    def test_folder_options(self):
+        extra = self.root/"additional"
+        extra.mkdir()
+        for path in self.folder.glob("gamma*"):
+            shutil.copyfile(path,extra/path.name)
+        self.run_batch(pages=[
+            (1,'editWav$ = "does-not-exist"'),
+            (1,'assert hint$ <> ""\n        editWav$ = "additional"\n        editGrid$ = "additional"\n        editResults$ = "additional"\n        editMode = 2')])
+        self.assertTrue((extra/"gamma_d_ctx_noAnno.tsv").is_file())
+        self.assertFalse(self.out.exists())
+        self.assertFalse((extra/"alpha_d_ctx_noAnno.tsv").exists())
+
     def test_guided_settings(self):
-        # Back skips context when filtering is off. Automatic skips both field dialogs.
-        self.run_batch(2,2,pages=[
-            (1,""), (2,"editFilter = 0"), (4,"movePage = 2"),
-            (2,"assert editFilter = 0"), (4,"editPoly = 0"), (5,"editMode = 2")])
+        # Automatic export bypasses the names dialog even if a field count is present.
+        self.run_batch(2,2,pages=[(1,"editMode = 2")],
+                       search_edit="filterContext = 0\n    polytoniaBool = 0")
         rows = text(self.out/"beta_d_noAnno.tsv").splitlines()
         self.assertEqual(len(rows[0].split("\t")),38)
         self.assertEqual(rows[1].split("\t")[-1],"NA")
-        self.run_batch(2,2,pages=[(1,""), (2,'editTarget$ = "x"'), (3,"movePage = 1")],
+        self.run_batch(2,2,pages=[(1,"editOrt = 37"), (2,"movePage = 1")],
                        events=[("beta",1,"NA","3",3)])
         self.run_batch(2,2,pages=[
-            (1,""), (2,""), (3,""), (4,""), (5,""), (6,"editCount = 11"),
-            (6,'assert hint$ <> ""\n        editCount = 2'), (7,'editName$[2] = "VAR"'),
-            (7,'assert hint$ <> ""\n        editName$[2] = "com"')],
+            (1,"editCount = 11"), (1,'assert hint$ <> ""\n        editCount = 2'),
+            (2,'editName$[2] = "VAR"'), (2,'assert hint$ <> ""\n        movePage = 2'),
+            (1,"assert editCount = 2"), (2,'assert editName$[2] = "VAR"\n        editName$[2] = "com"')],
             events=[("beta",2,"NA","1",3)])
         self.assertEqual(self.codes("beta"),["3","1"])
 
@@ -176,10 +201,10 @@ appendInfoLine: "visited=",step
         before = self.path("beta").stat().st_mtime_ns
         result = self.run_batch(events=[("alpha",i,"NA","1",4) for i in range(1,5)] +
                                 [("gamma",4,"NA","8",4)])
-        self.assertIn("übersprungen: beta.wav",result)
+        self.assertIn("skipped: beta.wav",result)
         self.assertEqual(self.path("beta").stat().st_mtime_ns,before)
         self.assertEqual(self.codes("gamma"),["3","1","2","8"])
-        self.assertIn("übersprungen: 3",self.run_batch())
+        self.assertIn("skipped: 3",self.run_batch())
         self.run_batch(2,3,3,events=[("beta",3,"3","1",3)])
         self.assertEqual(self.codes("beta"),["1","2","1","8"])
         self.assertTrue(Path(str(self.path("beta"))+".bak1").exists())
@@ -190,7 +215,7 @@ appendInfoLine: "visited=",step
         changed = text(path).replace("cada","otra")
         for f in (path,path.with_suffix(".txt")):
             f.write_bytes(changed.encode())
-        self.run_batch(2,2,error="Abweichung bei Treffer")
+        self.run_batch(2,2,error="Different match at row")
 
     def test_cross_build_resume_and_stop(self):
         self.run_batch(events=[("alpha",1,"NA","1",3)],generic=True)

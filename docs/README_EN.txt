@@ -1,4 +1,4 @@
-PolyMaus 1.2 RC2
+PolyMaus 1.2 RC3
 Annotating intervocalic /d/ in Praat
 ====================================
 
@@ -7,7 +7,6 @@ Requirements
 
 Praat (tested on Windows with 6.4.33 and 7.0.03). Each recording requires
 one WAV file and two matching TextGrids. No other software is needed.
-The interface is in German. The instructions use the labels on screen.
 
 
 Getting started
@@ -29,38 +28,48 @@ Getting started
 3. In Praat, choose "Praat > Open Praat script..." and open
    PolyMaus.praat. In the script window, choose "Run > Run".
 
-4. Click "Starten" to process all recordings. If there is only one
+4. Click "Start" to process all recordings. If there is only one
    recording, its name appears directly in the window.
 
 
 Selecting recordings
 --------------------
 
-For multiple recordings, "Von" (first) and "Bis" (last) list numbered
+For multiple recordings, "First" and "Last" list numbered
 WAV filenames from Interview. Both endpoints are included.
 
 All recordings      Keep the default selection.
 One recording       Choose the same name in both menus.
 Several recordings  Select the first and last names in the range.
 
-"[unvollständig]" marks recordings with missing TextGrids. Click "Starten"
-to see which file is missing. Choose another range or add the missing
-files and rerun the script. The script checks the entire selection for
-missing files before writing results.
+"[no MAUS]" means that the main TextGrid is missing. "[no Polytonia]"
+means that the matching _polytonia.TextGrid is missing. "Start" reports
+the first missing file in the selection before writing any results.
+Add missing files and rerun the script or choose a different range.
+"Skip Polytonia" is for analyses that do not require tone labels.
+Keep "Merge _polytonia.TextGrid" for the /d/ project.
 
 
-Options
--------
+Search and options
+------------------
 
-The preset is ready for intervocalic /d/. "Optionen" guides you through
-the search tier, target, context, Polytonia and annotation. The context
-step appears only if filtering is on. Only manual annotation asks for
-the number and names of extra columns.
+The preset is ready to use. The first window shows the search settings.
 
-"Zurück" goes back one step. "Abbrechen" discards changes to the options.
-After the last step, check the settings in the selection window and
-click "Starten" to begin. Each new run starts with the project defaults.
-Use the same settings and column names when resuming.
+Search tier    Graphemes (ORT) for spelling or Phonemes (KAN) for sounds.
+Target         One character, case-sensitive. The default is d.
+Context        Match both sides, or choose Any to ignore both sets.
+Before         Allowed symbols immediately before the target, e.g. aeiou
+After          Allowed symbols immediately after it, e.g. haeiou
+
+Enter alternatives without spaces. Include accented letters explicitly.
+With Before = e and After = o, only the second d in dedo qualifies.
+
+"Options" sets the three folders, tier numbers, annotation mode and
+number of fields per match. In Manual mode, "Continue" shows all field
+names together. Use "Back" to revise the settings or "Apply" to keep
+them. Zero fields and Automatic mode skip the names. "Cancel" discards
+changes within Options. "Start" begins processing. Each run starts with
+the defaults. Keep the same settings and field order when resuming.
 
 
 Annotation
@@ -73,13 +82,13 @@ The position shown in the dialog identifies the current d.
 Var                Variant code from the existing coding scheme
 Com                Comment. Leave NA if there is no comment.
 
-Weiter / Enter     Save the entry and advance to the next match.
-Zurück             Return to the previous match in this recording.
+Next / Enter       Save the entry and advance to the next match.
+Back               Return to the previous match in this recording.
                    The draft stays available within this recording.
 Pause              Save the current match and end the entire session.
-Stopp              End the entire session and discard unsaved changes.
+Stop               End the entire session and discard unsaved changes.
 
-After the last match, "Zurück" reopens the final entry. "Fertig" advances
+After the last match, "Back" reopens the final entry. "Finish file" advances
 to the next selected recording or ends the session. To revisit an earlier
 recording, select it when running the script again.
 
@@ -87,16 +96,16 @@ recording, select it when running the script again.
 Resuming and correcting entries
 -------------------------------
 
-Progress is saved separately for each recording. "Starten" opens the
+Progress is saved separately for each recording. "Start" opens the
 first unsaved match in each selected recording. Completed recordings are
 skipped after validation. Use the same Praat version throughout a
 recording. The script recalculates pitch and compares the saved rows,
 so checking long recordings can take time. The Info window shows progress.
 
-To correct an entry, select the recording under "Von" and click
-"Korrigieren". The "Bis" setting is ignored. For a single recording,
-click "Korrigieren" directly. Choose a saved match from the list and
-click "Öffnen" to open it. Each entry shows the word in square brackets,
+To correct an entry, select the recording under "First" and click
+"Review". The "Last" setting is ignored. For a single recording,
+click "Review" directly. Choose a saved match from the list and
+click "Open" to open it. Each entry shows the word in square brackets,
 the adjacent words and the character position ("Pos.") in the word.
 This also works for completed recordings.
 

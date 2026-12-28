@@ -1,10 +1,28 @@
-# Testing PolyMaus 1.2 RC2
+# Testing PolyMaus 1.2 RC3
+
+## Walkthrough of the original interface
+
+The [archived v1 script](https://zenodo.org/records/17776638) and the GitHub 1.0 script use the same English prompts. Only the initial folder defaults differ. With filtering, manual coding and two fields the original used ten setup windows, plus a warning when results were present.
+
+| Original step | What the user chose or saw | RC3 interview preset |
+|---|---|---|
+| 1. Select directories | WAV, TextGrid and output paths, ORT, KAN, MAS, speaker and TRN indices | **Options** includes the three folders and four tiers used in extraction. The old MAS index was never read. |
+| 2. Search Tier | Phoneme or grapheme tier | **Search tier** on the first screen |
+| 3. Target Input | One symbol, context restriction on or off | **Target** and **Context** on the same screen |
+| 4. Context Filter Settings | Allowed preceding and following symbols | **Before** and **After** remain visible. **Any** ignores them. |
+| 5. Polytonia merge | Include the additional grid or skip it | **Polytonia** next to the file selection |
+| 6. Annotations | Manual or automatic, explanation of repeated occurrences | **Options → Annotation**. Position and occurrence appear in the editor. |
+| 7. Custom Annotation Fields | Field count and a single start index for every file | **Options → Fields per match**. **Start** resumes each file independently. **Review** selects a saved match in one file. |
+| 8–9. Define annotation field | A separate name dialog for each field | One **Annotation fields** dialog for all names, skipped for zero fields and automatic mode |
+| Existing results warning | A folder-wide warning for existing results | Check the selected file pairs and saved rows before resuming. Refuse existing automatic output. |
+| 10. Select file range | Indices from the Objects window | **First** and **Last** list WAV filenames. A single WAV is shown directly. |
+| Each match | Position, occurrence, progress, field labels, zoom and selection advice | Same information plus surrounding words, drafts, **Back**, **Pause** and **Next** |
 
 ## Five-minute test in Praat
 
 Use a fresh folder and a recent Praat. Copy `tests/fixture.praat` into the folder and run it once. It creates a three-second synthetic tone, a four-tier grid and a Polytonia grid with no real speech. The example labels are *cada dedo nada*.
 
-1. Open `PolyMaus.praat` and point all three folder fields at the example folder. Set the tier numbers to **1, 2, 3, 4**, in that order. Keep Graphemes, target d, context and merging enabled, Manual, and fields `var, notes`. Leave First file at −1. Confirm the form. Open **Options**, check the tier settings, go back from the target step and check that your settings persist. Complete setup and choose **Start**.
+1. Open `PolyMaus.praat` and point all three folder fields at the example folder. Set the tier numbers to **1, 2, 3, 4**, in that order. Keep Graphemes, target d, context and merging enabled, Manual, and fields `var, notes`. Leave First file at −1. Confirm the form. Open **Options**, check the tier settings, go back from the field names step and check that your settings persist. Complete setup and choose **Start**.
 2. Check that the first selection is inside the recording. Type 2 for the first match and press Enter. Save 3 for the first d in *dedo*.
 3. At the second d in *dedo*, type 8 and press **Back**. The first d in that word should show 3. Correct it to 1 and choose **Next**. The second d should still show your draft 8. Choose **Pause**.
 4. Rerun with the same settings. You should land at match 4, *nada*. Save 2. Use **Back** on the completion dialog to correct the last match to 3, then finish the file.
@@ -23,11 +41,11 @@ python -B -m unittest discover -s tests -v
 
 The runner passes `--FULL-TRUST` when the installed Praat advertises that flag. Review the scripts before running them. The automated test driver substitutes scripted actions for the relevant dialog procedures. Praat runs the production match extraction, navigation, validation, resumption, backup and export code. Live editor interactions require the manual test above.
 
-On Windows the RC2 tests passed with Praat 6.4.33 and 7.0.03. Live checks used synthetic audio in the German preset. On 6.4.33 the single recording opened in the editor and Pause saved the match. On 7.0.03 the checks included a multi-file range, choosing a saved match, and following the guided setup through to the editor.
+The RC3 preset was checked with synthetic recordings on Windows. Praat 6.4.33 opened the single recording, accepted both field names and advanced to the second match. Praat 7.0.03 named a missing Polytonia grid and accepted an explicit choice to skip it. With **Before** set to `e` only the second d in *dedo* was shown. A separate ten-field test used the same dialogs with ten field names preset.
 
 ## Building and testing the interview preset
 
-Run `python -B tools/package_rc.py` from the repository root to create a fresh ZIP. An optional output path selects a new archive name. The builder refuses to overwrite an existing archive. It replaces the initial form with project defaults for directories, tier checks and search settings, and translates UI strings. Both builds use the recording loop, matching, annotation dialogs, validation and file I/O in `PolyMaus.praat`.
+Run `python -B tools/package_rc.py` from the repository root to create a fresh ZIP. An optional output path selects a new archive name. The builder refuses to overwrite an existing archive. It replaces the initial form with project defaults for directories, tier checks and search settings. All UI strings are shared. Both builds use the recording loop, matching, annotation dialogs, validation and file I/O in `PolyMaus.praat`.
 
 The multi-file tests extract the ZIP, create three synthetic recordings and verify the numbered list, input checks, single selection, ranges, independent resumption, completed-file skipping, corrections and stopping at a file boundary. One test opens the same saved output in both builds.
 

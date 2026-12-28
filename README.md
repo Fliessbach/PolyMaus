@@ -2,7 +2,7 @@
 
 PolyMaus finds a character in aligned words, measures pitch and context, and optionally lets an annotator code each occurrence in Praat. A word with two qualifying occurrences produces two separate matches. The script runs locally. No Python installation is needed for annotation.
 
-**Version 1.2 RC2** restores guided setup under **Options**. Choose recordings by filename and review saved matches by word, context and position. The German interview preset opens the picker directly. Use a copy of your material for evaluation. See [testing and release notes](TESTING.md) for what has been verified. The interview preset has plain-text instructions in [German](docs/README_DE.txt) and [English](docs/README_EN.txt).
+**Version 1.2 RC3** brings the search tier, target, context and Polytonia controls into the recording picker. Both builds use the same English interface. The interview preset opens the picker directly. Use a copy of your material for evaluation. See [testing and release notes](TESTING.md) for what has been verified. The interview preset has plain-text instructions in [German](docs/README_DE.txt) and [English](docs/README_EN.txt).
 
 ## Run a recording
 
@@ -12,7 +12,9 @@ PolyMaus finds a character in aligned words, measures pitch and context, and opt
 4. Choose **Manual** and enter comma-separated field names, for example `var, notes`. The order becomes the column order. For the intervocalic /d/ analysis keep the field named `var`. **Automatic** extracts measurements without opening the editor or appending custom fields.
 5. Leave **First file** at −1 and click **OK**. In the picker, choose recordings by name. Both endpoints are included. Pick the same name twice for a single recording. With just one WAV, the picker shows its name directly. **Start** resumes each recording at its first open match and skips verified complete files. **Review** lists saved matches from the first selected recording, including completed recordings.
 
-**Options** guides you through tier selection, target, optional context, Polytonia and annotation. In manual mode choose up to ten fields and name them. **Back** revisits a step. **Cancel** discards pending changes. After setup, check the selection and click **Start**. Changes apply only to this run. Keep settings consistent when resuming.
+The picker shows **Search tier**, **Target**, **Context**, **Before**, **After** and **Polytonia**. For example, with target `d`, **Before** = `e` and **After** = `o`, only the second d in *dedo* qualifies. **Any** ignores the context fields. The labels **[no MAUS]** and **[no Polytonia]** indicate which files are absent. Choose **Skip Polytonia** only if the analysis does not require the tone labels.
+
+**Options** sets the folders, tier numbers, annotation mode and field count. In manual mode use **Continue** to name all fields in one dialog (up to ten). **Back** revisits the settings. **Cancel** discards pending changes in Options. Returning from Options preserves the selected filenames unless the WAV list or folder changed. Use the same settings when resuming.
 
 The picker marks incomplete sets. The script checks all selected recordings for missing grids before writing results. A missing grid outside the selection does not block the run.
 
