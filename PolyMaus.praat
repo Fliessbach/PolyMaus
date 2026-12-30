@@ -1,4 +1,4 @@
-# PolyMaus 1.2 RC3 | Jan Fliessbach | MPL-2.0
+# PolyMaus 1.2 RC5 | Jan Fliessbach | MPL-2.0
 # Open this script in Praat, then choose Run. See README.md for examples.
 # Enter existing folders. Both slash styles work on Windows.
 form PolyMaus
@@ -17,6 +17,9 @@ form PolyMaus
     comment Leave both empty to find all occurrences of the target.
     sentence Before aeiou
     sentence After haeiou
+    comment Include accents: a also finds á. Include capitals: d also finds D. Graphemes only.
+    boolean Include_accents 1
+    boolean Include_capitals 1
     boolean Merge_polytonia 1
     choice Mode 1
         button Manual
@@ -36,6 +39,8 @@ speakertier = speaker_tier
 chunktier = chunk_tier
 searchTier = search
 polytoniaBool = merge_polytonia
+includeAccents = include_accents
+includeCapitals = include_capitals
 checkMausTiers = 0
 # Shared workflow. The project build changes only the setup above.
 procedure checkSearch
@@ -248,7 +253,7 @@ for iFile from first_file to last_file
         for cursor to total
             @saveMatch
         endfor
-    elsif hadResults and saved = total and start_match = 0
+    elsif hadResults and saved = total and openRows = 0 and start_match = 0
         # Only skip a fully validated pair. An explicit index always opens review.
         skippedFiles = skippedFiles + 1
         appendInfoLine: "Already complete, skipped: ", fileName$
@@ -257,6 +262,9 @@ for iFile from first_file to last_file
     endif
     removeObject: gridId, pitchId, soundId
     appendInfoLine: saved, " of ", total, " saved in ", path$
+    if openRows > 0
+        appendInfoLine: "Open rows (TODO) left: ", openRows
+    endif
     if stopSession
         goto done
     endif
@@ -266,8 +274,33 @@ if mode = 1
 endif
 label done
 
+# Make spelling variants comparable. The length never changes, so positions stay valid.
+# Accents: vowels only, ñ and ç stay distinct. Phoneme symbols are never changed.
+procedure fold: .text$
+    .plain$ = .text$
+    if includeCapitals and searchTier = 2
+        .plain$ = replace_regex$(.plain$, ".", "\L&", 0)
+    endif
+    if includeAccents and searchTier = 2
+        .from$ = "áàâäãéèêëíìîïóòôöõúùûüÁÀÂÄÃÉÈÊËÍÌÎÏÓÒÔÖÕÚÙÛÜ"
+        .to$ = "aaaaaeeeeiiiiooooouuuuAAAAAEEEEIIIIOOOOOUUUU"
+        for .i to length(.from$)
+            .plain$ = replace$(.plain$, mid$(.from$, .i, 1), mid$(.to$, .i, 1), 0)
+        endfor
+    endif
+endproc
+
 procedure collectMatches
     matchIndex = 0
+    @fold: before$
+    beforeSet$ = fold.plain$
+    @fold: after$
+    afterSet$ = fold.plain$
+    # Accents never apply to the target itself: d has none, and á should stay searchable.
+    targetSet$ = target$
+    if includeCapitals and searchTier = 2
+        targetSet$ = replace_regex$(target$, ".", "\L&", 0)
+    endif
     for iWord to number_of_wordsphon
 
         selectObject: gridId
@@ -281,9 +314,13 @@ procedure collectMatches
             labelToSearch$ = word_label$
         endif
         labelLength = length(labelToSearch$)
+        comparedLabel$ = labelToSearch$
+        if includeCapitals and searchTier = 2
+            comparedLabel$ = replace_regex$(labelToSearch$, ".", "\L&", 0)
+        endif
 
         # If the current word contains the target character, proceed
-        if index(labelToSearch$, target$) <> 0
+        if index(comparedLabel$, targetSet$) <> 0
             # Get timing, speaker, context, and chunk information for the interval
             begin_wordphon = Get starting point... 'phontier' 'iWord'
             end_wordphon = Get end point... 'phontier' 'iWord'
@@ -367,7 +404,7 @@ procedure collectMatches
             selectObject: gridId
             targetIndexInWord = 0
             for iIndexTarget from 1 to labelLength
-                if mid$(labelToSearch$, iIndexTarget, 1) = target$
+                if mid$(comparedLabel$, iIndexTarget, 1) = targetSet$
                     targetIndexInWord = targetIndexInWord + 1
                     # Default context values
                     precedingTarget$ = "NA"
@@ -390,7 +427,9 @@ procedure collectMatches
                                 endif
                             endif
                         endif
-                        if precedingTarget$ = "NA" or index(before$, precedingTarget$) = 0
+                        # Compare the folded letter but keep the original one in the table.
+                        @fold: precedingTarget$
+                        if precedingTarget$ = "NA" or index(beforeSet$, fold.plain$) = 0
                             goto ready
                         endif
                     endif
@@ -410,7 +449,8 @@ procedure collectMatches
                                 endif
                             endif
                         endif
-                        if followingTarget$ = "NA" or index(after$, followingTarget$) = 0
+                        @fold: followingTarget$
+                        if followingTarget$ = "NA" or index(afterSet$, fold.plain$) = 0
                             goto ready
                         endif
                     endif
@@ -464,8 +504,11 @@ endproc
 # Compare the entire extracted row, including timing and context, before resuming.
 procedure loadResults
     saved = 0
+    openRows = 0
     backedUp = 0
     for m to total
+        isOpen[m] = 0
+        cameFrom[m] = 0
         for field to nFields
             draft$[m,field] = "NA"
         endfor
@@ -490,7 +533,7 @@ procedure loadResults
             rest$ = row$[m]
             prefix$ = data$[m]
             if left$(rest$, length(prefix$)) <> prefix$
-                @reject: "Different match at row " + string$(m) + ". Check the source files and settings."
+                @reject: "Different match at row " + string$(m) + ". Check the Accents and Capitals settings, the source files and the Praat version."
             endif
             rest$ = mid$(rest$, length(prefix$) + 1, length(rest$))
             for field to nFields
@@ -505,6 +548,7 @@ procedure loadResults
             if rest$ <> ""
                 @reject: "Extra column at match " + string$(m)
             endif
+            @markOpen: m
         endfor
     endif
     if review and saved = 0
@@ -530,8 +574,32 @@ procedure reject: .reason$
     exitScript: .reason$, " No rows changed. Check ", path$
 endproc
 
+# A saved row with TODO in any field is still open. Only saved values count, not drafts.
+procedure markOpen: .m
+    .open = 0
+    for .field to nFields
+        if draft$[.m,.field] = "TODO"
+            .open = 1
+        endif
+    endfor
+    openRows = openRows + .open - isOpen[.m]
+    isOpen[.m] = .open
+endproc
+
+# Find the first open row from here on, then the first unsaved match, then the end (total + 1).
+procedure findOpen: .from
+    .match = saved + 1
+    for .m from .from to saved
+        if isOpen[.m] and .match = saved + 1
+            .match = .m
+        endif
+    endfor
+endproc
+
 procedure annotate
-    cursor = min(total, saved + 1)
+    @findOpen: 1
+    cursor = min(total, findOpen.match)
+    beforeEnd = total
     if start_match > 0
         cursor = start_match
     endif
@@ -545,7 +613,10 @@ procedure annotate
             if finish = 1
                 stopSession = 1
             elsif finish = 2
-                cursor = total
+                cursor = beforeEnd
+            elsif finish = 4
+                @findOpen: 1
+                cursor = findOpen.match
             else
                 goto fileDone
             endif
@@ -564,7 +635,10 @@ procedure annotate
                 if not valid
                     notice$ = "Remove tabs and line breaks before continuing."
                 elsif action = 2
-                    if cursor > 1
+                    if cameFrom[cursor] > 0
+                        # After a jump, return to the row that was coded just before.
+                        cursor = cameFrom[cursor]
+                    elsif cursor > 1
                         cursor = cursor - 1
                     else
                         notice$ = "This is the first match in this recording. Your entries are still here."
@@ -574,7 +648,19 @@ procedure annotate
                     if action = 3
                         stopSession = 1
                     else
+                        previous = cursor
                         cursor = cursor + 1
+                        if action = 5
+                            @findOpen: cursor
+                            cursor = findOpen.match
+                        endif
+                        if cursor > total
+                            beforeEnd = previous
+                        elsif action = 5
+                            cameFrom[cursor] = previous
+                        else
+                            cameFrom[cursor] = 0
+                        endif
                     endif
                 endif
             endif
@@ -623,6 +709,7 @@ procedure saveMatch
     else
         @reject: "Non-contiguous save."
     endif
+    @markOpen: cursor
     if mode = 1
         checkpoint$ = readFile$(path$)
     endif
@@ -694,11 +781,15 @@ procedure fileMenu
             option: "Phonemes (KAN)"
             option: "Graphemes (ORT)"
         sentence: "Target (one character)", target$
-        comment: "Searches are case-sensitive. In Before and After, omit spaces."
-        comment: "Leave either field empty for no restriction on that side."
-        comment: "Leave both empty to find all occurrences of the target."
+        comment: "Before and After: no spaces. An empty field means no restriction on that side."
         sentence: "Before", before$
         sentence: "After", after$
+        optionMenu: "Accents", 2 - includeAccents
+            option: "Included (a also finds á)"
+            option: "Exact match (a finds only a)"
+        optionMenu: "Capitals", 2 - includeCapitals
+            option: "Included (d also finds D)"
+            option: "Exact match (d finds only d)"
         optionMenu: "Polytonia", 2 - polytoniaBool
             option: "Merge _polytonia.TextGrid"
             option: "Skip Polytonia"
@@ -752,6 +843,8 @@ procedure fileMenu
     if choiceAction <> 1
         searchTier = search_tier
         polytoniaBool = 2 - polytonia
+        includeAccents = 2 - accents
+        includeCapitals = 2 - capitals
         if nFiles > 1
             fromFile = first
             toFile = last
@@ -762,6 +855,9 @@ endproc
 procedure chooseMatch
     for k to saved
         matchLabel$[k] = string$(k) + "   " + replace_regex$(context$[k], " +", " ", 0) + "   ·   Pos. " + string$(matchPosition[k])
+        if isOpen[k]
+            matchLabel$[k] = matchLabel$[k] + "   ·   TODO"
+        endif
     endfor
     @matchMenu
 endproc
@@ -959,7 +1055,16 @@ procedure matchDialog
             comment: context$[cursor]
             comment: location$[cursor]
             comment: "Click the editor title bar to keep the word selected. Ctrl+N / Ctrl+O zoom."
-            if cursor <= saved
+            if openRows > 0
+                if cursor > saved
+                    comment: "New match. Open rows (TODO) in this recording: " + string$(openRows) + "."
+                elsif isOpen[cursor]
+                    comment: "Open row. Replace TODO with a code, or with NA to leave it uncoded. Rows left: " + string$(openRows) + "."
+                else
+                    comment: "Already saved. Open rows (TODO) in this recording: " + string$(openRows) + "."
+                endif
+                comment: "Next open or Enter saves this row and jumps to the next open one."
+            elsif cursor <= saved
                 comment: "Already saved. Next or Pause updates this row."
             else
                 comment: "New match. Next saves your entry and moves to the next match."
@@ -979,7 +1084,11 @@ procedure matchDialog
             endif
             comment: "Back keeps your draft. Pause saves this match and ends the session."
             comment: "Stop ends the session and discards all unsaved changes."
-        action = endPause ("Stop", "Back", "Pause", "Next", 4, 1)
+        if openRows > 0
+            action = endPause ("Stop", "Back", "Pause", "Next", "Next open", 5, 1)
+        else
+            action = endPause ("Stop", "Back", "Pause", "Next", 4, 1)
+        endif
         Close
     endeditor
     if action <> 1
@@ -1002,5 +1111,10 @@ procedure finishDialog
         else
             comment: "This is the last recording. Choose Finish file to end the session."
         endif
-    finish = endPause ("Stop", "Back", "Finish file", 3, 1)
+    if openRows > 0
+        comment: "Open rows (TODO) left: " + string$(openRows) + ". You can also finish and code them later."
+        finish = endPause ("Stop", "Back", "Finish file", "Open rows", 4, 1)
+    else
+        finish = endPause ("Stop", "Back", "Finish file", 3, 1)
+    endif
 endproc

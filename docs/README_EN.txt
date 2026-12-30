@@ -1,4 +1,4 @@
-PolyMaus 1.2 RC3
+PolyMaus 1.2 RC5
 Annotating intervocalic /d/ in Praat
 ====================================
 
@@ -35,6 +35,14 @@ Getting started
 4. For the /d/ project, keep the defaults and click "Start". The editor
    opens at the first unsaved match. You can skip "Options".
 
+Praat 7 opens a "Praat Trust window" when a script wants to write a file.
+The middle button allows one step only, and Praat asks again twice for
+every saved match. Do not press "CANCEL" between the two: the TSV and TXT
+files would then differ. The last button, or "Run > Run with FULL TRUST",
+stops the questions but gives the script full control of the computer.
+Use it only for a PolyMaus copy from a source you trust. Praat 6.4.33
+does not ask.
+
 
 Selecting recordings
 --------------------
@@ -62,13 +70,24 @@ The preset is ready to use. The first window shows the search settings.
 
 Search tier    Graphemes (ORT) searches the spelling of each word.
                Phonemes (KAN) searches the phoneme transcription.
-Target         One character, case-sensitive. The default is d.
+Target         One character. The default is d.
 Before         Allowed symbols immediately before the target, e.g. aeiou
 After          Allowed symbols immediately after it, e.g. haeiou
 
 Leave either field empty for no restriction on that side. Leave both
 empty to find all occurrences of the target. Enter alternatives without
-spaces and include accented letters explicitly.
+spaces.
+
+Accents        "Included" means that aeiou also finds quedó and "está de".
+Capitals       "Included" means that d also finds Dios, and a also finds
+               Además.
+
+Both are included by default, so that no token is missed. If you see
+examples you do not want, change the setting to "Exact match" and use a
+new results folder. The table always keeps the original letters. Both
+settings apply to Graphemes only, and ñ is never treated as n. Earlier
+PolyMaus versions left these tokens out, so their tables contain fewer
+matches.
 
 Before     After      Matches for target d
 empty      empty      Every d
@@ -136,6 +155,13 @@ skipped after validation. Use the same Praat version throughout a
 recording. The script recalculates pitch and compares the saved rows,
 so checking long recordings can take time. The Info window shows progress.
 
+Tables that were extended later contain open rows with TODO in "Var".
+"Start" opens the first open row. Replace TODO with a code, or with NA
+to leave the match uncoded. "Next open" or Enter saves the row and jumps
+to the next open one. "Next" goes to the neighbouring match, and "Back"
+returns to the row you came from. A recording counts as complete once
+no TODO is left. The "Review" list also marks open rows.
+
 To correct an entry, select the recording under "First" and click
 "Review". The "Last" setting is ignored. For a single recording,
 click "Review" directly. Choose a saved match from the list and
@@ -169,9 +195,11 @@ backups. Check the last fully saved row before resuming.
 Project settings
 ----------------
 
-Search             Lowercase d in the orthographic word
+Search             d in the orthographic word
 Preceding letters  a e i o u
 Following letters  h a e i o u
+Accents            Included (á é í ó ú ü count as vowels)
+Capitals           Included (D counts as d, A as a)
 Word tiers         1 ORT-MAU, 2 KAN-MAU
 Speaker tier       13 (SPD or SPK-MAU)
 Utterance tier     15 TRN

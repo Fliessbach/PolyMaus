@@ -1,4 +1,4 @@
-PolyMaus 1.2 RC3
+PolyMaus 1.2 RC5
 Annotation von intervokalischem /d/ in Praat
 =============================================
 
@@ -38,6 +38,15 @@ Start
    klicken. Der Editor öffnet den ersten noch nicht gespeicherten
    Treffer. "Options" kann dabei übersprungen werden.
 
+Praat 7 öffnet ein "Praat Trust window", sobald ein Skript eine Datei
+schreiben will. Die mittlere Schaltfläche erlaubt nur einen Schritt, und
+Praat fragt bei jedem gespeicherten Treffer zweimal nach. Dazwischen nicht
+"CANCEL" wählen, sonst weichen TSV- und TXT-Datei voneinander ab. Die
+letzte Schaltfläche oder "Run > Run with FULL TRUST" beendet die
+Nachfragen, gibt dem Skript aber die volle Kontrolle über den Computer.
+Nur für eine PolyMaus-Kopie aus vertrauenswürdiger Quelle verwenden.
+Praat 6.4.33 fragt nicht nach.
+
 
 Aufnahmen auswählen
 -------------------
@@ -67,15 +76,24 @@ Die Vorgaben für /d/ stehen direkt im Startfenster.
 
 Search tier    "Graphemes (ORT)" durchsucht die geschriebenen Wörter.
                "Phonemes (KAN)" durchsucht die Lautschrift.
-Target         Ein Zeichen, voreingestellt ist das kleine d.
+Target         Ein Zeichen, voreingestellt ist d.
 Before         Zulässige Zeichen unmittelbar davor, z. B. aeiou
 After          Zulässige Zeichen unmittelbar danach, z. B. haeiou
 
 Bleibt "Before" leer, ist das Zeichen davor beliebig. Dasselbe gilt
 für "After" und das Zeichen danach. Bleiben beide Felder leer, findet
 die Suche alle Vorkommen des Suchzeichens.
-Alternativen ohne Leerzeichen eingeben. Groß- und Kleinschreibung
-beachten und Akzentbuchstaben bei Bedarf ergänzen.
+Alternativen ohne Leerzeichen eingeben.
+
+Accents        Bei "Included" findet aeiou auch quedó und "está de".
+Capitals       Bei "Included" findet d auch Dios, und a auch Además.
+
+Beides ist voreingestellt, damit keine Belege fehlen. Falls unerwünschte
+Treffer erscheinen, "Exact match" wählen und einen neuen Ergebnisordner
+verwenden. In der Tabelle stehen immer die Originalbuchstaben. Beide
+Einstellungen gelten nur für "Graphemes", und ñ gilt nie als n. Frühere
+PolyMaus-Versionen haben diese Belege ausgelassen, ihre Tabellen enthalten
+deshalb weniger Treffer.
 
 Before     After      Treffer für das Suchzeichen d
 leer       leer       Jedes d
@@ -153,6 +171,14 @@ Tonhöhe und den Vergleich der gespeicherten Zeilen. Dafür dieselbe
 Praat-Version wie beim ersten Durchgang verwenden. Die Prüfung kann
 bei langen Aufnahmen dauern. Der Fortschritt erscheint im Info-Fenster.
 
+Nachträglich erweiterte Tabellen enthalten offene Zeilen mit TODO in
+"Var". "Start" öffnet die erste offene Zeile. TODO durch einen Code
+ersetzen oder durch NA, wenn der Treffer nicht kodiert werden soll.
+"Next open" oder Enter speichert die Zeile und springt zur nächsten
+offenen. "Next" geht zum benachbarten Treffer, "Back" zurück zur Zeile,
+von der man gekommen ist. Eine Aufnahme gilt als fertig, wenn kein TODO
+mehr übrig ist. Auch die Liste unter "Review" markiert offene Zeilen.
+
 Zum Korrigieren die Aufnahme unter "First" wählen und auf "Review"
 klicken. "Last" spielt dabei keine Rolle. Bei einer einzigen Aufnahme
 genügt ein Klick auf "Review". Die Liste zeigt alle gespeicherten
@@ -188,9 +214,11 @@ die letzte vollständig gespeicherte Zeile prüfen.
 Voreinstellungen
 ----------------
 
-Suche              Kleinbuchstabe d im orthografischen Wort
+Suche              d im orthografischen Wort
 Zeichen davor      a e i o u
 Zeichen danach     h a e i o u
+Akzente            eingeschlossen (á é í ó ú ü zählen als Vokale)
+Großbuchstaben     eingeschlossen (D zählt als d, A als a)
 Wortebenen         1 ORT-MAU, 2 KAN-MAU
 Sprecherebene      13 (SPD oder SPK-MAU)
 Äußerungsebene     15 TRN

@@ -45,7 +45,7 @@ class MultipleRecordings(unittest.TestCase):
                 shutil.copyfile(base/("example"+suffix), self.folder/(name+suffix))
 
     def run_batch(self, first=1, last=0, start=0, events=None, generic=False, error=None,
-                  pages=None, cancel=False, search_edit=""):
+                  pages=None, cancel=False, search_edit="", labels=()):
         script = SCRIPT if generic else self.rc
         code = script.read_text(encoding="utf-8-sig")
         # Substitute user responses only. Run the actual range, review and setup logic.
@@ -72,7 +72,9 @@ class MultipleRecordings(unittest.TestCase):
                 steps += '    else\n        exitScript: "Unexpected page"\n    endif'
                 code = self.substitute(code, "settingsPage", steps)
             code = self.substitute(code, "fileMenu", menu)
+            marks = "\n    ".join(f'assert (index(matchLabel$[{i}], "TODO") > 0) = {int(x)}' for i, x in enumerate(labels, 1))
             code = self.substitute(code, "matchMenu", f'''assert saved >= {start}
+    {marks}
     assert index(matchLabel$[1], "[ cada ]") > 0
     assert index(matchLabel$[1], "Pos. 3") > 0
     reviewAction = 2
@@ -106,7 +108,7 @@ appendInfoLine: "visited=",step
         if generic:
             self.out.mkdir(exist_ok=True)
             settings = [self.folder,self.folder,self.out,1,2,13,15,"Graphemes",
-                        "d","aeiou","haeiou",1,"Manual","var, com",first,last,start]
+                        "d","aeiou","haeiou",1,1,1,"Manual","var, com",first,last,start]
         output = praat(script,*settings,error=error)
         if events is not None:
             self.assertIn(f"visited={len(events)}",output)
@@ -129,6 +131,21 @@ appendInfoLine: "visited=",step
         for i,row in enumerate(rows[1:],1):
             self.assertEqual((len(row),row[0],row[2],row[-1]),(40,str(i),name,name))
         return [r[-2] for r in rows[1:]]
+
+    def test_open_rows_across_recordings(self):
+        for name in self.names[:2]:
+            self.run_batch(1 + self.names.index(name), 1 + self.names.index(name),
+                           events=[(name,i,"NA","1",4) for i in range(1,5)])
+        # Mark rows as the merge tool does: alpha 2 and 4, beta 3.
+        for name, rows in (("alpha",(2,4)), ("beta",(3,))):
+            for path in self.out.glob(f"{name}_d_ctx_anno.t[sx][vt]"):
+                lines = [line.split("\t") for line in text(path).splitlines()]
+                for row in rows:
+                    lines[row][-2] = "TODO"
+                path.write_text("\n".join(map("\t".join, lines)) + "\n", encoding="utf-8")
+        self.run_batch(1, start=2, events=[("alpha",2,"TODO","TODO",1)], labels=(0,1,0,1))
+        self.run_batch(1, 2, events=[("alpha",2,"TODO","2",5), ("alpha",4,"TODO","3",5), ("beta",3,"TODO","8",5)])
+        self.assertIn("Completed recordings skipped: 2", self.run_batch(1, 2))
 
     def test_inventory_and_selection(self):
         (self.folder/"gamma_polytonia.TextGrid").unlink()
@@ -160,7 +177,7 @@ appendInfoLine: "visited=",step
         self.assertEqual(rows[1].split("\t")[17:21],["2","3","e","o"])
         self.assertNotIn("Korrigieren",self.rc.read_text(encoding="utf-8"))
         self.assertNotIn('optionMenu: "Context"',self.rc.read_text(encoding="utf-8"))
-        self.assertIn('empty for no restriction on that side',self.rc.read_text(encoding="utf-8"))
+        self.assertIn('An empty field means no restriction on that side',self.rc.read_text(encoding="utf-8"))
         self.assertEqual(self.rc.read_text(encoding="utf-8").split("# Shared workflow.")[1],
                          SCRIPT.read_text(encoding="utf-8").split("# Shared workflow.")[1])
 

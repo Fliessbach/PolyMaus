@@ -39,9 +39,9 @@ class Workflow(unittest.TestCase):
         self.tsv = self.out / "example_d_ctx_anno.tsv"
 
     def run_script(self, script=SCRIPT, mode="Manual", fields="var, notes", start=0,
-                   search="Graphemes", poly=1, before="aeiou", after="haeiou", target="d", error=None):
+                   search="Graphemes", poly=1, before="aeiou", after="haeiou", target="d", accents=1, capitals=1, error=None):
         return praat(script, self.root, self.root, self.out, 1, 2, 3, 4,
-                     search, target, before, after, poly,
+                     search, target, before, after, accents, capitals, poly,
                      mode, fields, 1, 0, start, error=error)
 
     def simulate(self, steps, finish=3, **kwargs):
@@ -133,6 +133,104 @@ appendInfoLine: "steps=", step
                 self.run_script(mode="Automatic",search="Phonemes",before=before,after=after)
                 rows = text(self.out/f"example_d{suffix}_noAnno.tsv").splitlines()[1:]
                 self.assertEqual([row.split("\t")[18] for row in rows],positions)
+
+    def test_accents(self):
+        # quedó has an accented vowel after d. In "está de" the accent precedes it.
+        grid = self.root/"example.TextGrid"
+        data = text(grid).replace('"cada"','"quedó"').replace('"dedo"','"está"').replace('"nada"','"de"')
+        grid.write_text(data, encoding="utf-8")
+        def found(suffix="_ctx", **kwargs):
+            path = self.out/f"example_d{suffix}_noAnno.tsv"
+            for f in (path, path.with_suffix(".txt")):
+                f.unlink(missing_ok=True)
+            self.run_script(mode="Automatic", **kwargs)
+            return [(r[3], r[19], r[20]) for r in
+                    (line.split("\t") for line in text(path).splitlines()[1:])]
+        # The table keeps the original letters.
+        both = [("quedó","e","ó"), ("de","á","e")]
+        self.assertEqual(found(), both)
+        self.assertEqual(found(accents=0), [])
+        self.assertEqual(found(accents=0, before="aeiouá", after="haeiouó"), both)
+        self.assertEqual(found(before="áé", after="óé"), both)
+        self.assertEqual(found("_before", after=""), [("quedó","e","NA"), ("de","á","NA")])
+        self.assertEqual(found("_before", accents=0, after=""), [("quedó","e","NA")])
+        # Phoneme labels are never folded, and ñ is a letter of its own.
+        self.assertEqual(found(search="Phonemes"), [])
+        grid.write_text(data.replace("está","estañ"), encoding="utf-8")
+        self.assertEqual(found(before="n", after=""  , suffix="_before"), [])
+
+    def set_codes(self, *codes):
+        # Write a complete table as the merge tool does. Return its measurement columns.
+        lines = text(self.tsv).splitlines()
+        lines = lines[:1] + ["\t".join(line.split("\t")[:38] + [code, "NA"]) for line, code in zip(lines[1:], codes, strict=True)]
+        for path in (self.tsv, self.tsv.with_suffix(".txt")):
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def test_next_open(self):
+        self.simulate([(i,"NA","1",4) for i in range(1,5)])
+        codes = lambda: [row[-2] for row in self.rows()]
+        # Start opens the first open row. Next open skips coded rows, Back returns to the row just coded.
+        self.set_codes("TODO","2","NA","TODO")
+        self.simulate([(1,"TODO","3",5), (4,"TODO","8",2), (1,"3","2",5), (4,"8","9",5)])
+        self.assertEqual(codes(), ["2","2","NA","9"])
+        self.assertIn("Already complete, skipped", self.run_script())
+        # Next still goes to the neighbour. A row left as TODO stays open.
+        self.set_codes("1","TODO","2","TODO")
+        self.simulate([(2,"TODO","TODO",4), (3,"2","2",5), (4,"TODO","3",5)])
+        self.assertEqual(codes(), ["1","TODO","2","3"])
+        # A draft that was never saved does not close a row.
+        self.simulate([(2,"TODO","8",1)])
+        self.assertEqual(codes(), ["1","TODO","2","3"])
+        # At the end, Open rows (4) returns to what is left. Back returns to the last row visited.
+        self.set_codes("TODO","1","TODO","1")
+        self.simulate([(1,"TODO","TODO",5), (3,"TODO","2",5), (1,"TODO","3",5)], finish=4)
+        self.assertEqual(codes(), ["3","1","2","1"])
+        self.set_codes("1","TODO","1","1")
+        self.simulate([(2,"TODO","2",5), (2,"2","3",5)], finish=2)
+        self.assertEqual(codes(), ["1","3","1","1"])
+
+    def test_next_open_reaches_unsaved_matches(self):
+        # TODO can also be typed as a reminder while a recording is unfinished.
+        self.simulate([(1,"NA","TODO",4), (2,"NA","1",3)])
+        self.simulate([(1,"TODO","2",5), (3,"NA","1",5), (4,"NA","1",4)])
+        self.assertEqual([row[-2] for row in self.rows()], ["2","1","1","1"])
+
+    def test_capitals(self):
+        # Three cases: capital target, capital neighbour, and both an accent and a capital.
+        grid = self.root/"example.TextGrid"
+        base = text(grid)
+        def found(words, **kwargs):
+            data = base
+            for old, new in zip(("cada", "dedo", "nada"), words):
+                data = data.replace(f'"{old}"', f'"{new}"')
+            grid.write_text(data, encoding="utf-8")
+            path = self.out/"example_d_ctx_noAnno.tsv"
+            for f in (path, path.with_suffix(".txt")):
+                f.unlink(missing_ok=True)
+            self.run_script(mode="Automatic", **kwargs)
+            return [(r[3], r[17], r[18], r[19], r[20]) for r in
+                    (line.split("\t") for line in text(path).splitlines()[1:])]
+        words = ("la", "Dedo", "Además")
+        # The table keeps the original letters. The capital D counts as the first d in the word.
+        self.assertEqual(found(words), [("Dedo","1","1","a","e"), ("Dedo","2","3","e","o"),
+                                        ("Además","1","2","A","e")])
+        self.assertEqual(found(words, capitals=0), [("Dedo","1","3","e","o")])
+        self.assertEqual(found(("de", "Ángel", "no")), [])
+        self.assertEqual(found(("la", "Édo", "no")), [("Édo","1","2","É","o")])
+        self.assertEqual(found(("la", "Édo", "no"), accents=0), [])
+        self.assertEqual(found(("la", "Édo", "no"), accents=0, before="é"), [("Édo","1","2","É","o")])
+        self.assertEqual(found(("la", "Édo", "no"), capitals=0), [])
+        self.assertEqual(found(("la", "Édo", "no"), capitals=0, before="E"), [("Édo","1","2","É","o")])
+        # Phoneme symbols differ by case, so they are always compared exactly.
+        self.assertEqual(found(words, search="Phonemes"), found(words, search="Phonemes", capitals=0, accents=0))
+
+    def test_accent_setting_must_match_saved_rows(self):
+        grid = self.root/"example.TextGrid"
+        grid.write_text(text(grid).replace('"cada"','"quedó"'), encoding="utf-8")
+        self.simulate([(1,"NA","3",3)], accents=0)
+        before = self.tsv.read_bytes()
+        self.run_script(error="Accents and Capitals settings")
+        self.assertEqual(self.tsv.read_bytes(), before)
 
     def test_incompatible_and_partial_files(self):
         self.simulate([(1,"NA","3",3)])

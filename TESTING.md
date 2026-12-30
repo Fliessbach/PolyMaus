@@ -1,10 +1,10 @@
-# Testing PolyMaus 1.2 RC3
+# Testing PolyMaus 1.2 RC5
 
 ## Walkthrough of the original interface
 
 The [archived v1 script](https://zenodo.org/records/17776638) and the GitHub 1.0 script use the same English prompts. Only the initial folder defaults differ. With filtering, manual coding and two fields the original used ten setup windows, plus a warning when results were present.
 
-| Original step | What the user chose or saw | RC3 interview preset |
+| Original step | What the user chose or saw | RC5 interview preset |
 |---|---|---|
 | 1. Select directories | WAV, TextGrid and output paths, ORT, KAN, MAS, speaker and TRN indices | **Options** includes the three folders and four tiers used in extraction. The old MAS index was never read. |
 | 2. Search Tier | Phoneme or grapheme tier | **Search tier** on the first screen |
@@ -51,6 +51,8 @@ The multi-file tests extract the ZIP, create three synthetic recordings and veri
 
 For a live batch check, save and stop midway through the second recording. Rerun the same selection and verify that the first recording is skipped and the first unsaved match of the second recording appears. Back at match 1 must stay in that recording. Select a completed recording in the first menu and choose **Review**. Check both matches in *dedo* have distinct positions. Confirm the word and position in the editor. Check Cancel and missing inputs before starting another run.
 
+For open rows, put `TODO` in `var` for two rows of a complete table, in both the TSV and the TXT. **Start** must open the first of them, **Next open** the second, and **Back** must return to the first. The closing window offers **Open rows** as long as a `TODO` is left.
+
 ## Changes since the GitHub 1.0 script
 
 - Retains the local 1.1 switch to TSV plus a TXT mirror. Removes personal directory defaults and the unused syllable tier input.
@@ -58,6 +60,10 @@ For a live batch check, save and stop midway through the second recording. Rerun
 - Supports up to ten named annotation fields, draft-preserving Back, editing, explicit stopping, checked resume and final review.
 - Uses the selected results folder. Checks tier alignment, output integrity and field names, preserves correction backups and avoids clearing unrelated Praat objects.
 - Keeps the analysis column order and pitch settings. The literal missing-context sentinel can no longer match a filter set by accident. Search targets must be single characters suitable for filenames.
+
+## Accented and capital letters
+
+Earlier versions compared letters literally. `aeiou` missed *quedó* and *está de*, and `d` missed *Dios*. **Accents** and **Capitals** now include both by default. The automated tests cover each setting on and off, both sides, letters that are both accented and capital, phoneme search, ñ, and the refusal to resume a table made with other settings. On three authorised interviews, both set to **Exact match** gave the 144, 269 and 235 matches of the historical tables. Both included gave 154, 277 and 245, as predicted by an independent count from the grids.
 
 ## Before archiving
 

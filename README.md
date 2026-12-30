@@ -2,7 +2,7 @@
 
 PolyMaus finds a character in aligned words, measures pitch and context, and optionally lets an annotator code each occurrence in Praat. A word with two qualifying occurrences produces two separate matches. The script runs locally. No Python installation is needed for annotation.
 
-**Version 1.2 RC3** brings the search tier, target, context and Polytonia controls into the recording picker. Both builds use the same English interface. The interview preset opens the picker directly. Use a copy of your material for evaluation. See [testing and release notes](TESTING.md) for what has been verified. The interview preset has plain-text instructions in [German](docs/README_DE.txt) and [English](docs/README_EN.txt).
+**Version 1.2 RC5** includes accented and capital letters in the search by default, with a switch for each. Rows marked `TODO` in an extended table are treated as open: the script starts there, and **Next open** jumps from one to the next. It also brings the search tier, target, context and Polytonia controls into the recording picker. Both builds use the same English interface. The interview preset opens the picker directly. Use a copy of your material for evaluation. See [testing and release notes](TESTING.md) for what has been verified. The interview preset has plain-text instructions in [German](docs/README_DE.txt) and [English](docs/README_EN.txt).
 
 For the interview package, see the [illustrated guide for beginners](docs/INSTRUCTIONS.odt). It opens in LibreOffice Writer. The steps below describe the general script.
 
@@ -10,11 +10,11 @@ For the interview package, see the [illustrated guide for beginners](docs/INSTRU
 
 1. Open `PolyMaus.praat` with **Praat → Open Praat script**. Choose **Run → Run** in the script window. Batch tests used Praat 6.4.33 and 7.0.03 on Windows.
 2. Enter the WAV, TextGrid and results folders. All three must exist. Use absolute paths. A trailing slash is optional. Give each annotation project its own results folder.
-3. Check the tier numbers against your grid. Select **Graphemes** for spelling or **Phonemes** for the phonological label with spaces removed. Enter one target character. The search is case-sensitive.
+3. Check the tier numbers against your grid. Select **Graphemes** for spelling or **Phonemes** for the phonological label with spaces removed. Enter one target character.
 4. Choose **Manual** and enter comma-separated field names, for example `var, notes`. The order becomes the column order. For the intervocalic /d/ analysis keep the field named `var`. **Automatic** extracts measurements without opening the editor or appending custom fields.
 5. Leave **First file** at −1 and click **OK**. In the picker, choose recordings by name. Both endpoints are included. Pick the same name twice for a single recording. With just one WAV, the picker shows its name directly. **Start** resumes each recording at its first open match and skips verified complete files. **Review** lists saved matches from the first selected recording, including completed recordings.
 
-The picker shows **Search tier**, **Target**, **Before**, **After** and **Polytonia**. Leave either context field empty for no restriction on that side. Leave both empty to find every occurrence. For example, with target `d`, **Before** = `e` and **After** = `o`, only the second d in *dedo* qualifies. The labels **[no MAUS]** and **[no Polytonia]** indicate which files are absent. Choose **Skip Polytonia** only if the analysis does not require the tone labels.
+The picker shows **Search tier**, **Target**, **Before**, **After**, **Accents**, **Capitals** and **Polytonia**. Leave either context field empty for no restriction on that side. Leave both empty to find every occurrence. For example, with target `d`, **Before** = `e` and **After** = `o`, only the second d in *dedo* qualifies. The labels **[no MAUS]** and **[no Polytonia]** indicate which files are absent. Choose **Skip Polytonia** only if the analysis does not require the tone labels.
 
 Use **Options** to change folders, tier numbers and annotation settings. In **Manual** mode, **Number of fields** determines how many columns you fill in for each match. Each field adds one column. For a variant code and a comment, enter **2** and choose **Continue** to name them. The interview preset uses `var` and `com`. Use **Back** to change the number or **Apply** to accept the names. You can define up to ten fields. Choose **0** to inspect each match without adding columns. **Automatic** saves measurements without opening the editor and ignores this setting.
 
@@ -22,7 +22,7 @@ Use **Options** to change folders, tier numbers and annotation settings. In **Ma
 
 The picker marks incomplete sets. The script checks all selected recordings for missing grids before writing results. A missing grid outside the selection does not block the run.
 
-For scripted runs, remove the old `Filter_context` argument. Pass the two strings **Before** and **After** immediately after **Target**, including an empty string for each unrestricted side. For the former unfiltered mode, pass two empty strings.
+For scripted runs, remove the old `Filter_context` argument. Pass the two strings **Before** and **After** immediately after **Target**, including an empty string for each unrestricted side. The switches **Include accents** and **Include capitals** (1 or 0) follow **After**, in that order. For the former unfiltered mode, pass two empty strings.
 
 **First file** 0 lists files in the Info window. Positive values select recordings by number in WAV filename order, starting at 1. **Last file** 0 includes the rest of the list. **Start match** 0 resumes. For example, `2, 4, 0` processes files 2 through 4 and `2, 2, 12` opens match 12 of file 2 in manual mode. The interactive picker ignores the last two numeric inputs.
 
@@ -38,7 +38,7 @@ Praat computes all matches for one recording before opening its first editor. In
 
 The original pipeline defaults are ORT-MAU 1, KAN-MAU 2, speaker 13 and TRN 15. Check the speaker tier especially carefully. A grid can contain both SPK-MAU and SPD in different positions. Use the speaker tier specified by your annotation protocol. Speaker and chunk labels are read at the word midpoint. Orthographic and phonological intervals must align. Check that the selected tiers are interval tiers. Disable merging if there is no Polytonia file.
 
-**Before** and **After** are sets of individual characters. The defaults are `aeiou` and `haeiou`. Add accented characters explicitly if your protocol requires them. A filled field requires a matching neighbour and can look across an immediate word boundary. An empty adjacent interval or recording edge blocks a match only on a restricted side. An unrestricted side is recorded as `NA` and does not set the boundary flag.
+**Before** and **After** are sets of individual characters. The defaults are `aeiou` and `haeiou`. With **Accents** included, `aeiou` also finds *quedó* and *está de*. With **Capitals** included, `d` also finds *Dios* and `a` also finds *Además*. Both are included by default, because an unwanted match is easy to spot and a missing one is not. **Exact match** compares the letters as typed. The table keeps the original letters either way. Both settings apply to graphemes only, because phoneme symbols can differ by case. The letter ñ is never treated as n. Tables made before these settings existed left such tokens out, so they can only be resumed with both set to **Exact match**. A filled field requires a matching neighbour and can look across an immediate word boundary. An empty adjacent interval or recording edge blocks a match only on a restricted side. An unrestricted side is recorded as `NA` and does not set the boundary flag.
 
 | Before | After | Matches | Manual output for d |
 |---|---|---|---|

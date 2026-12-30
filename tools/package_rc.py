@@ -4,9 +4,9 @@ import sys
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "PolyMaus_1.2-RC3"
+NAME = "PolyMaus_1.2-RC5"
 MARKER = "# Shared workflow."
-PRESET = """# PolyMaus 1.2 RC3 | MPL-2.0
+PRESET = """# PolyMaus 1.2 RC5 | MPL-2.0
 # Intervocalic /d/ | README_DE.txt | README_EN.txt
 wav_folder$ = "Interview"
 grid_folder$ = wav_folder$
@@ -23,6 +23,8 @@ target$ = "d"
 before$ = "aeiou"
 after$ = "haeiou"
 polytoniaBool = 1
+includeAccents = 1
+includeCapitals = 1
 mode = 1
 fields$ = "var, com"
 checkMausTiers = 1
