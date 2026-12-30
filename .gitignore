@@ -9,10 +9,12 @@
 !/tests/fixture.praat
 !/tests/test_workflow.py
 !/tests/test_multi.py
+!/tests/test_merge.py
 !/docs/
 !/docs/README_DE.txt
 !/docs/README_EN.txt
 !/docs/INSTRUCTIONS.odt
 !/tools/
 !/tools/package_rc.py
+!/tools/merge_annotations.py
 /private/

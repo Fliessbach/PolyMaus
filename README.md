@@ -71,6 +71,21 @@ For the intervocalic /d/ project, keep both default sets and use `sample_d_ctx_a
 - Use one annotator per output pair. Close spreadsheets before resuming. Never edit the TSV externally during a running session. To start over, change the output folder. Automatic mode refuses an existing output pair.
 - Earlier CSV files are left untouched. Reuse an older pair only on a copy, with matching columns and extraction settings. Existing Praat encoding preferences apply. Use Unicode for IPA and accented text.
 
+## Extend existing tables
+
+A table can only be resumed while its rows equal the current matches. That is no longer the case after a change to the search settings or the grids, or with another Praat version if pitch values differ slightly. `tools/merge_annotations.py` then extracts all matches again and copies the existing annotations to the same tokens. It is a companion for the person who maintains the tables. Annotators do not need it. It requires Python 3.10 or newer and Praat, and no other packages.
+
+```powershell
+python tools/merge_annotations.py --praat "C:\path\to\Praat.exe" --input wav_folder --grids grid_folder --old old_tables --out new_folder
+```
+
+- The search settings default to those of the form in `PolyMaus.praat`. Change them with `--target`, `--before`, `--after`, `--search`, `--tiers`, `--no-accents`, `--no-capitals` and `--no-polytonia`. Use the same settings and the same Praat version when you continue in PolyMaus. `--help` lists all options.
+- A token is the same if the searched label and the position in it are the same and the two words share more than half of the longer one in time. Interval numbers may differ, so a corrected grid keeps its annotations. A word whose label was corrected does not.
+- New tokens get `TODO` in the first annotation column and `NA` in the others. **Next open** visits them. `NA` in an old row stays `NA`.
+- The annotation columns are taken from the old table. `--fields "var, com"` sets their spelling. The tool stops if a column would be dropped.
+- The output folder receives the grids and, in `Ergebnisse`, the TSV and its TXT mirror. This is the layout of the interview preset. `merge_report.tsv` counts the rows, `open_rows.tsv` lists the open ones, `moved_rows.tsv` lists annotations whose word has another interval number or start time, and `old_rows_without_place.tsv` keeps annotations that fit no current token. Check the last two by hand.
+- Old tables are only read. Existing results are never overwritten.
+
 ### Measurement conventions
 
 `matchIndex` counts accepted matches within the recording. `targetIndexInWord` counts all occurrences in that word before filtering. `positionInWord` counts characters, starting at one. Begin, end and F0 extremum times use seconds. Word duration uses milliseconds and pitch uses Hz. The pitch calculation retains the original Hann stop band from 900 to 20,000 Hz and raw autocorrelation settings. Missing edge windows produce −1.000 and undefined pitch produces NA. The legacy Polytonia span uses Praat's interval lookup at both word endpoints.

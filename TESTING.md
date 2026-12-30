@@ -43,6 +43,8 @@ The runner passes `--FULL-TRUST` when the installed Praat advertises that flag. 
 
 The RC3 preset was checked with synthetic recordings on Windows. Praat 6.4.33 opened the single recording, accepted both field names and advanced to the second match. Praat 7.0.03 named a missing Polytonia grid and accepted an explicit choice to skip it. With **Before** blank and **After** set to `o`, only the second d in *dedo* was shown. A separate ten-field test used the same dialogs with ten field names preset.
 
+The tests in `test_merge.py` cover `tools/merge_annotations.py`: wider searches, shifted intervals, moved boundaries, repeated words, other column names, one-sided search, unfinished tables and annotations without a place. One test opens the merged pair in PolyMaus. On three authorised interviews, 648 of 648 rows were carried over and 28 new ones added.
+
 ## Building and testing the interview preset
 
 Run `python -B tools/package_rc.py` from the repository root to create a fresh ZIP. An optional output path selects a new archive name. The builder refuses to overwrite an existing archive. It replaces the initial form with project defaults for directories, tier checks and search settings. All UI strings are shared. Both builds use the recording loop, matching, annotation dialogs, validation and file I/O in `PolyMaus.praat`.
